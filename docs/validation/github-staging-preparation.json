@@ -1,0 +1,45 @@
+{
+  "checkedAt": "2026-12-28T15:17:32.417Z",
+  "branch": "refactor/cloudflare-supabase",
+  "backendImplementation": "8dbb832",
+  "frontendImplementation": "9833891",
+  "tests": {
+    "backendTypecheck": true,
+    "backendVitest": 62,
+    "edgeEntrypoints": 5,
+    "actionlint": {
+      "version": "v1.7.12",
+      "officialChecksumVerified": true,
+      "workflows": 3,
+      "exit": 0
+    },
+    "frontendUnit": 8,
+    "frontendDemoPcMobile": 10,
+    "frontendNormalProduction": 2,
+    "frontendExplicitClosed": 2,
+    "frontendDefaultPagesClosedLocalVirtualOrigin": 2,
+    "closedExternalRequests": 0
+  },
+  "deployDefaults": {
+    "enabled": false,
+    "committedProjectRef": "",
+    "remoteResourcesCreated": 0,
+    "externalMailSmsSent": 0,
+    "seedOrCronInstalled": false
+  },
+  "authentication": {
+    "https": "no Git username/credential helper/askpass available",
+    "ssh": "official GitHub host keys verified in temporary file; publickey authentication denied",
+    "existingSshConfigurationChanged": false
+  },
+  "remotePush": {
+    "status": "blocked-before-write; final attempt and remote verification in task report",
+    "branchesCreated": 0
+  },
+  "limitations": [
+    "No actual GitHub CI run verified yet",
+    "No Cloudflare/Supabase project or cloud journey tested",
+    "No production data/settings/DNS/AWS/payment changes",
+    "Real OTP policy remains required; no verification fabricated"
+  ]
+}

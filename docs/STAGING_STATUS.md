@@ -1,5 +1,7 @@
 # 3차 무료 staging 사전 확인 및 재개 지점
 
+**후속 변경:** 사용자가 GitHub 신규브랜치 push와 API토큰/Secrets 방식 전환을 승인했습니다. 현재 우선 절차는 [GITHUB_STAGING](GITHUB_STAGING.md)이며 아래 잠금/CLI로그인 기록은 당시의 이력입니다.
+
 2026-12-28. 사용자는 기존 Cloudflare/Supabase 계정으로 **새 무료 staging 프로젝트** 생성·구성·합성 시험을 승인했습니다. 기존 운영자원 변경/삭제, 실제 회원자료/파일 이관, 운영 DNS/OAuth/AWS, 유료 전환/카드등록, GitHub push는 금지입니다.
 
 ## 실제 확인 결과

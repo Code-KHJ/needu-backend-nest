@@ -32,3 +32,5 @@ local:prepare 명령은 환경 파일 없이 임시 작업 폴더에 Supabase �
 - [최초 기능 인벤토리](docs/IMPLEMENTATION.md)
 
 `.env.example`에는 서버용 자리표시자만 있습니다. 서비스 키·OTP·회원 자료·백업은 Git에 넣지 않습니다. 원격 실행·push·배포는 이 브랜치에 자동화하지 않았습니다.
+
+GitHub 신규브랜치 CI/CD와 Cloudflare Git연동 전환은 [GITHUB_STAGING](docs/GITHUB_STAGING.md)에 정리했습니다. 새 staging ref/enable/프로젝트범위 Secrets 없이는 배포하지 않고, 첫배포는 초대allowlist가 빈 잠금상태입니다. 원격push·CI실행 여부는최신작업보고를따릅니다.
