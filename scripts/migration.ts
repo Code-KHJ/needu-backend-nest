@@ -214,6 +214,7 @@ export function createPlan(bundle: Bundle): Plan {
     each(entity, r => {
       const topic = rows('community_topic').find(x => String(x.id) === String(r.topic_id));
       const author = userById.get(String(r.user_id));
+      if (r.user_id != null && !author) throw Error('POST_AUTHOR_MAPPING_REVIEW_REQUIRED');
       const content = plainHtml(r.content);
       if (content.images.length) issue(entity, r, 'IMAGE_MAPPING_REQUIRED');
       if (!content.text) throw new Error('EMPTY_TEXT_AFTER_HTML_CONVERSION');
@@ -236,6 +237,8 @@ export function createPlan(bundle: Bundle): Plan {
     });
   for (const entity of ['community_comment', 'notice_comment'])
     each(entity, r => {
+      if (r.user_id != null && !userById.has(String(r.user_id))) throw Error('COMMENT_AUTHOR_MAPPING_REVIEW_REQUIRED');
+      if (plainHtml(r.content).images.length) issue(entity, r, 'COMMENT_IMAGE_MAPPING_REVIEW_REQUIRED');
       put('comments', {
         id: mappedId(entity, r.id),
         legacy_id: r.id,
@@ -281,6 +284,8 @@ export function createPlan(bundle: Bundle): Plan {
     if (!user || !type) throw new Error('POINT_FOREIGN_KEY');
     const reason = String(r.reason ?? '');
     const matched = reason.match(/^(working|training|post|comment)(\d+)$/);
+    const pattern: Record<number, RegExp> = { 3: /^(working|training)\d+$/, 4: /^post\d+$/, 5: /^comment\d+$/, 6: /^accepted\d+$/, 7: /^weekly\d+$/ };
+    if (pattern[Number(r.type_id)] && !pattern[Number(r.type_id)].test(reason)) issue('activity_log', r, 'POINT_EVENT_MAPPING_REVIEW_REQUIRED');
     let key = `legacy:activity_log:${r.id}`;
     if (matched && [3, 4, 5].includes(Number(r.type_id)))
       key = `${['working', 'training'].includes(matched[1]) ? 'review' : matched[1]}:${mappedId(({ working: 'review_posts', training: 'review_posts_training', post: 'community_post', comment: 'community_comment' } as Record<string, string>)[matched[1]], matched[2])}`;

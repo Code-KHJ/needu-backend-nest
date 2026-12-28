@@ -10,60 +10,16 @@ export function assertLocal(value: string) {
   if (!['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) throw new Error('LOCAL_ONLY');
   return url;
 }
-const columns: Record<string, string[]> = {
-  profiles: ['id', 'legacy_id', 'nickname', 'avatar_path', 'contributor', 'policy_accepted', 'policy_version', 'created_at'],
-  member_private: ['user_id', 'marketing_email', 'marketing_sms', 'comment_notifications'],
-  institutions: ['id', 'name', 'city', 'district', 'tags'],
-  reviews: [
-    'id',
-    'legacy_id',
-    'kind',
-    'institution_id',
-    'author_id',
-    'ratings',
-    'score',
-    'summary',
-    'pros',
-    'cons',
-    'tags',
-    'details',
-    'status',
-    'moderation_reason',
-    'created_at',
-    'updated_at',
-  ],
-  careers: ['id', 'user_id', 'review_id', 'institution_id', 'start_date', 'end_date', 'role'],
-  posts: [
-    'id',
-    'legacy_id',
-    'legacy_entity',
-    'author_id',
-    'category',
-    'topic',
-    'title',
-    'body',
-    'attachments',
-    'status',
-    'moderation_reason',
-    'featured',
-    'accepted_comment_id',
-    'created_at',
-    'updated_at',
-  ],
-  comments: ['id', 'legacy_id', 'post_id', 'author_id', 'parent_id', 'body', 'status', 'moderation_reason', 'created_at', 'updated_at'],
-  likes: ['user_id', 'target_type', 'target_id', 'reaction', 'created_at'],
-  points: ['user_id', 'event_key', 'amount', 'reason', 'created_at'],
-  reports: ['id', 'reporter_id', 'target_type', 'target_id', 'reason', 'status', 'resolution', 'created_at'],
-  subscriptions: ['id', 'email', 'confirmed_at', 'cancelled_at', 'created_at'],
-  import_records: ['entity', 'legacy_id', 'new_id', 'checksum'],
-};
+import { columns, primaryKeys } from './migration-schema';
+import { compareRow, readPlannedRow, validatePlan, verifyPlan } from './reconcile';
+import { authorizeLocalApply } from './migration-safety';
 const jsonColumns = new Set(['ratings', 'details']);
 async function main() {
   const args = process.argv.slice(2);
   const input = args[args.indexOf('--input') + 1];
   if (!args.includes('--input')) throw new Error('INPUT');
   const plan = JSON.parse(await readFile(input, 'utf8')) as Plan;
-  if (plan.version !== 1 || plan.source_database !== 'needu_renewal' || plan.issues.length) throw new Error('PREFLIGHT_ISSUES');
+  validatePlan(plan);
   if (!args.includes('--apply')) {
     console.log(
       JSON.stringify({ dryRun: true, auth: plan.auth.length, tables: Object.fromEntries(Object.entries(plan.tables).map(([k, v]) => [k, v.length])) }),
@@ -76,6 +32,10 @@ async function main() {
   if (!dbUrl || !apiUrl || !key) throw new Error('LOCAL_CONFIG');
   assertLocal(dbUrl);
   assertLocal(apiUrl);
+  const confirm = args[args.indexOf('--confirm-target') + 1];
+  const proof = args[args.indexOf('--backup-proof') + 1];
+  if (!args.includes('--confirm-target') || !args.includes('--backup-proof')) throw Error('APPLY_GUARDS_REQUIRED');
+  await authorizeLocalApply({ apiUrl, dbUrl, confirm, proofPath: proof, plan });
   const auth = createClient(apiUrl, key, { auth: { persistSession: false, autoRefreshToken: false } });
   for (const item of plan.auth) {
     const id = String(item.id);
@@ -91,6 +51,7 @@ async function main() {
   await db.connect();
   try {
     await db.query('begin');
+    await db.query("select set_config('needu.import_mode','on',true)");
     await db.query('set constraints all deferred');
     for (const table of Object.keys(columns))
       for (const row of plan.tables[table] ?? []) {
@@ -98,21 +59,26 @@ async function main() {
         if (keys.some(k => !columns[table].includes(k))) throw new Error('COLUMN_ALLOWLIST');
         const values = keys.map(k => (jsonColumns.has(k) ? JSON.stringify(row[k]) : row[k]));
         const names = keys.map(k => '"' + k + '"').join(',');
-        let conflict = 'on conflict do nothing';
-        if (table === 'profiles' || table === 'member_private') {
-          const primary = table === 'profiles' ? 'id' : 'user_id';
-          conflict =
-            `on conflict (${primary}) do update set ` +
+        const existing = await readPlannedRow(db, table, row);
+        if (existing && compareRow(existing, row)) continue;
+        const bootstrap =
+          table === 'profiles' && existing?.legacy_id === null && String(existing.nickname).startsWith('회원-') && existing.policy_accepted === false;
+        if (existing && !bootstrap) throw new Error('TARGET_ROW_MISMATCH');
+        const conflict = bootstrap
+          ? `on conflict (id) do update set ` +
             keys
-              .filter(k => k !== primary)
+              .filter(k => k !== 'id')
               .map(k => `"${k}"=excluded."${k}"`)
-              .join(',');
-        }
+              .join(',')
+          : 'on conflict do nothing';
         await db.query(`insert into private."${table}"(${names}) values(${keys.map((_, i) => '$' + (i + 1)).join(',')}) ${conflict}`, values);
+        if (!compareRow(await readPlannedRow(db, table, row), row)) throw new Error('TARGET_UNIQUE_CONFLICT');
       }
     await db.query(
       "select setval(pg_get_serial_sequence('private.institutions','id'),greatest(coalesce((select max(id) from private.institutions),1),1),true)",
     );
+    const report = await verifyPlan(db, plan);
+    if (report.missing || report.mismatched) throw Error('POST_WRITE_RECONCILIATION');
     await db.query('commit');
     console.log(JSON.stringify({ localRehearsalImported: true, adminRolesGranted: 0, verificationGranted: 0 }));
   } catch (error) {
@@ -124,6 +90,8 @@ async function main() {
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href)
   main().catch(() => {
-    console.error('로컬 이관 리허설 실패: 대상은 loopback만 허용하며 미해결 항목·제약조건·ID 매핑을 확인해야 합니다. 상세 개인정보는 출력하지 않습니다.');
+    console.error(
+      '로컬 이관 리허설 실패: loopback·목적지 확인·복원 검증된 백업 증빙·미해결 항목·기존 행 충돌을 확인해 주세요. 상세 개인정보는 출력하지 않습니다.',
+    );
     process.exitCode = 1;
   });

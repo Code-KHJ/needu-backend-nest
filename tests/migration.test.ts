@@ -73,7 +73,7 @@ test('local media verifies hashes and rejects mismatches and symlink escapes', a
   const root = await mkdtemp(join(tmpdir(), 'needu-synthetic-media-'));
   const other = await mkdtemp(join(tmpdir(), 'needu-synthetic-other-'));
   try {
-    const data = Buffer.from('synthetic image data');
+    const data = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j4a8AAAAASUVORK5CYII=', 'base64');
     await writeFile(join(root, 'image.bin'), data);
     await writeFile(join(other, 'other.bin'), data);
     const entry = {
@@ -92,4 +92,27 @@ test('local media verifies hashes and rejects mismatches and symlink escapes', a
     await rm(root, { recursive: true, force: true });
     await rm(other, { recursive: true, force: true });
   }
+});
+test('offline media mapping requires exact source and owner; unresolved images are retained as blockers', async () => {
+  const { resolveMediaReferences } = await import('../scripts/media-map');
+  const source = {
+    database: 'needu_renewal',
+    tables: {
+      user: [{ id: 1, user_id: 'synthetic@example.invalid', nickname: '합성 회원', profile_image: 'https://old.example.invalid/avatar' }],
+      community_post: [{ id: 2, user_id: 1, title: '합성 글', content: '<p>합성 내용</p><img src="https://old.example.invalid/post">' }],
+    },
+  };
+  const plan = createPlan(source);
+  expect(plan.issues).toHaveLength(2);
+  const owner = mappedId('user', 1);
+  const mapped = resolveMediaReferences(plan, source, [
+    { sourceUrl: 'https://old.example.invalid/avatar', ownerLegacyId: 1, bucket: 'avatars', path: owner + '/avatar.png' },
+    { sourceUrl: 'https://old.example.invalid/post', ownerLegacyId: 1, bucket: 'community', path: owner + '/post.png' },
+  ]);
+  expect(mapped.issues).toHaveLength(0);
+  expect(mapped.tables.posts[0].attachments).toEqual([owner + '/post.png']);
+  expect(mapped.tables.profiles[0].avatar_path).toBe(owner + '/avatar.png');
+  expect(() =>
+    resolveMediaReferences(plan, source, [{ sourceUrl: 'https://old.example.invalid/post', ownerLegacyId: 1, bucket: 'community', path: 'other/post.png' }]),
+  ).toThrow('OWNER');
 });

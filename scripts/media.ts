@@ -1,19 +1,31 @@
 import { createHash } from 'node:crypto';
 import { readFile, realpath } from 'node:fs/promises';
 import { resolve, sep } from 'node:path';
+import { validateFile } from '../supabase/functions/_shared/adapters';
 import { pathToFileURL } from 'node:url';
 export type MediaEntry = { key: string; bytes: number; sha256: string; contentType: string; targetBucket: 'avatars' | 'community'; targetPath: string };
 export async function verifyMedia(root: string, entries: MediaEntry[]) {
   const base = await realpath(root);
   let total = 0;
+  const destinations = new Set<string>();
   for (const entry of entries) {
+    if (!['avatars', 'community'].includes(entry.targetBucket)) throw Error('FILE_BUCKET');
+    const destination = entry.targetBucket + ':' + entry.targetPath;
+    if (destinations.has(destination)) throw Error('DUPLICATE_DESTINATION');
+    destinations.add(destination);
     const candidate = resolve(base, entry.key);
     if (!candidate.startsWith(base + sep)) throw new Error('PATH_TRAVERSAL');
     const actual = await realpath(candidate);
     if (!actual.startsWith(base + sep)) throw new Error('SYMLINK_ESCAPE');
     const data = await readFile(actual);
     if (data.length !== entry.bytes || createHash('sha256').update(data).digest('hex') !== entry.sha256) throw new Error('OBJECT_MISMATCH');
-    if (!/^[0-9a-f-]{36}\//.test(entry.targetPath)) throw new Error('OWNER_MAPPING');
+    if (validateFile(new Uint8Array(data), entry.targetBucket).mime !== entry.contentType) throw Error('CONTENT_TYPE_MISMATCH');
+    if (
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\//.test(entry.targetPath) ||
+      entry.targetPath.split('/').some(x => !x || x === '..' || x === '.') ||
+      entry.targetPath.includes('\\')
+    )
+      throw new Error('OWNER_MAPPING');
     total += data.length;
   }
   return { objects: entries.length, bytes: total, verified: true };
