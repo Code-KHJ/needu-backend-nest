@@ -83,3 +83,14 @@ test('files and automation entry points deny missing authentication before any n
   expect(job.status).toBe(401);
   expect(fetcher).not.toHaveBeenCalled();
 });
+test('SMS phone-change hook targets signed sms.phone/new_phone and accepts canonical GoTrue number', async () => {
+  const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response('{"MEM CNT":1}'));
+  vi.stubGlobal('fetch', fetcher);
+  const response = await smsHandler(
+    signed({ user: { phone: '', new_phone: '15555550102' }, sms: { phone: '15555550102', otp: '123456' } }),
+    env({ SMS_ENABLED: 'true', SMS_PROVIDER: 'tason', TASON_ID: 'synthetic', TASON_API_KEY: 'synthetic', TASON_SENDER: 'synthetic' }),
+  );
+  expect(response.status).toBe(200);
+  expect(JSON.parse(String(fetcher.mock.calls[0][1]?.body)).data[0].user_email).toBe('+15555550102');
+  expect(await response.text()).not.toContain('123456');
+});

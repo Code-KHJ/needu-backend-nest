@@ -10,8 +10,11 @@ export async function handler(request: Request, env: Environment) {
         .replace(/^v1,whsec_/, '')
         .replace(/^whsec_/, ''),
     );
-    const event = hook.verify(payload, Object.fromEntries(request.headers)) as { user: { phone: string }; sms: { otp: string } };
-    await sendSms(env, event.user.phone, event.sms.otp);
+    const event = hook.verify(payload, Object.fromEntries(request.headers)) as {
+      user: { phone?: string; phone_change?: string; new_phone?: string };
+      sms: { otp: string; phone?: string };
+    };
+    await sendSms(env, event.sms.phone || event.user.new_phone || event.user.phone_change || event.user.phone || '', event.sms.otp);
     return response({});
   } catch (error) {
     return failure(error);

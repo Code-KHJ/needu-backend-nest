@@ -4,7 +4,7 @@ insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types) v
 on conflict(id) do update set public=false,file_size_limit=excluded.file_size_limit,allowed_mime_types=excluded.allowed_mime_types;
 create function private.can_read_asset(p_bucket text,p_name text) returns boolean language sql stable security definer set search_path='' as $$
  select private.is_admin() or split_part(p_name,'/',1)=auth.uid()::text or
- (p_bucket='avatars' and exists(select 1 from private.profiles p where p.avatar_path=p_name and p.status='active')) or
+ (p_bucket='avatars' and exists(select 1 from private.profiles p where p.avatar_path=p_name and p.status='active' and p.policy_accepted)) or
  (p_bucket='community' and exists(select 1 from private.posts p where p.status='published' and p_name=any(p.attachments)));
 $$;
 revoke all on function private.can_read_asset(text,text) from public;

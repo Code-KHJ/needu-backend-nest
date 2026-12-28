@@ -325,3 +325,76 @@ test('suspended admin token cannot keep administrative read privileges', async (
     await db.query("update private.profiles set status='active' where id=$1", [admin]);
   }
 });
+test('legacy contributor cannot read another private review until consent and required phone verification', async () => {
+  const target = (await db.query<{ id: string }>('select id from private.reviews where author_id=$1 and status=$2 limit 1', [alice, 'published'])).rows[0].id;
+  expect((await asUser(bob, 'reviews', { id: target }))[0].pros).not.toBeNull();
+  await db.query('update private.profiles set policy_accepted=false where id=$1', [bob]);
+  expect((await asUser(bob, 'reviews', { id: target }))[0].pros).toBeNull();
+  await db.query('update private.profiles set policy_accepted=true where id=$1', [bob]);
+  await db.exec(`update private.settings set value='"required"' where key='phone_policy'`);
+  expect((await asUser(bob, 'reviews', { id: target }))[0].pros).toBeNull();
+  await db.exec(`update private.settings set value='"optional"' where key='phone_policy'`);
+});
+test('admin edit retains only original foreign attachments and awards original author, not editor', async () => {
+  const original = (
+    await db.query<any>("select * from private.posts where author_id=$1 and cardinality(attachments)>0 and status='published' limit 1", [alice])
+  ).rows[0];
+  await asUser(
+    admin,
+    'save_post',
+    {
+      id: original.id,
+      category: original.category,
+      title: '운영자 합성 수정',
+      body: '합성 본문을 수정하되 기존 작성자와 첨부파일을 유지합니다.',
+      attachments: original.attachments,
+    },
+    true,
+  );
+  const awards = (await db.query<{ user_id: string }>('select user_id from private.points where event_key=$1', ['post:' + original.id])).rows;
+  expect(awards.map(x => x.user_id)).toEqual([alice]);
+  const other = bob + '/unrelated.png';
+  await serviceCall('service_register_asset', ['community', other, bob, 12]);
+  await expect(
+    asUser(
+      admin,
+      'save_post',
+      {
+        id: original.id,
+        category: original.category,
+        title: '합성 수정',
+        body: '기존 글과 무관한 다른 회원 파일을 첨부하면 거절합니다.',
+        attachments: [other],
+      },
+      true,
+    ),
+  ).rejects.toThrow('첨부파일');
+});
+test('admin can search members beyond first page; private history remains self-scoped across pages', async () => {
+  await db.exec(
+    "insert into auth.users(id,email,email_confirmed_at) select ('30000000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid,'history'||n||'@example.invalid',now() from generate_series(1,105) n",
+  );
+  expect((await asUser(admin, 'admin')).members.length).toBe(100);
+  expect((await asUser(admin, 'admin', { members_page: 2 })).members.length).toBeGreaterThan(0);
+  expect((await asUser(admin, 'admin', { member_q: 'history105@' })).members).toHaveLength(1);
+  await db.exec("insert into private.account_requests(user_id) select id from private.profiles where id::text like '30000000-%'");
+  expect((await asUser(admin, 'admin')).account_requests).toHaveLength(100);
+  expect((await asUser(admin, 'admin', { account_page: 2 })).account_requests).toHaveLength(5);
+  await db.query("insert into private.points(user_id,event_key,amount,reason) select $1,'history:'||n,1,'합성 이력' from generate_series(1,110) n", [bob]);
+  await db.query("insert into private.notifications(user_id,title,path) select $1,'합성 알림','/mypage' from generate_series(1,51) n", [bob]);
+  expect((await asUser(bob, 'activity')).point_log).toHaveLength(100);
+  expect((await asUser(bob, 'activity', { point_page: 2 })).point_log.length).toBeGreaterThan(0);
+  expect((await asUser(bob, 'activity', { notification_page: 2 })).notifications.length).toBeGreaterThan(0);
+  expect((await asUser(alice, 'activity')).point_log.some((x: any) => x.reason === '합성 이력')).toBe(false);
+});
+test('bulk import does not create new comment notification mail or moderation jobs', async () => {
+  const before = (await db.query<{ n: number }>('select count(*)::int n from private.outbox')).rows[0].n;
+  await db.exec('begin');
+  await db.query("select set_config('needu.import_mode','on',true)");
+  await db.query(
+    "insert into private.comments(post_id,author_id,body,status) select id,$1,'합성 과거 댓글','published' from private.posts where status='published' limit 1",
+    [bob],
+  );
+  await db.exec('commit');
+  expect((await db.query<{ n: number }>('select count(*)::int n from private.outbox')).rows[0].n).toBe(before);
+});

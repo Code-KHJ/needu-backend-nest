@@ -23,6 +23,7 @@ export async function sendEmail(env: Environment, input: { to: string; subject: 
 }
 export async function sendSms(env: Environment, phone: string, code: string, fetcher: typeof fetch = fetch) {
   if (env.get('SMS_ENABLED') !== 'true' || env.get('SMS_PROVIDER') !== 'tason') throw new Error('SMS_NOT_CONFIGURED');
+  phone = phone.startsWith('+') ? phone : '+' + phone;
   if (!/^\+[1-9][0-9]{7,14}$/.test(phone) || !/^\d{6}$/.test(code)) throw new Error('SMS_FORMAT');
   const response = await fetcher('https://api.tason.com/tas-api/send', {
     method: 'POST',

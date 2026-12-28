@@ -1,6 +1,7 @@
 create function private.content_events() returns trigger language plpgsql security definer set search_path='' as $$
 declare content_type text:=case tg_table_name when 'reviews' then 'review' when 'posts' then 'post' else 'comment' end; content text; target_author uuid; queued uuid;
 begin
+ if current_setting('needu.import_mode',true)='on' and session_user in ('postgres','supabase_admin') and current_setting('role',true) in ('none','postgres','supabase_admin') then return new;end if;
  if new.status='pending' and new.moderation_reason='자동 검수 결과를 기다리고 있습니다' then
   content:=case content_type when 'review' then (to_jsonb(new)->>'summary')||E'\n'||(to_jsonb(new)->>'pros')||E'\n'||(to_jsonb(new)->>'cons') when 'post' then (to_jsonb(new)->>'title')||E'\n'||(to_jsonb(new)->>'body') else to_jsonb(new)->>'body' end;
   insert into private.outbox(kind,payload,dedupe_key) values('moderation',jsonb_build_object('type',content_type,'id',new.id,'text',content,'version',new.updated_at),'moderation:'||new.id||':'||new.updated_at) on conflict do nothing;

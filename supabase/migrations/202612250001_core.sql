@@ -162,9 +162,16 @@ begin
  if (select value#>>'{}' from private.settings where key='moderation')='external' then return jsonb_build_object('status','pending','reason','자동 검수 결과를 기다리고 있습니다'); end if;
  return jsonb_build_object('status','published','reason','기본 개인정보·스크립트·스팸 규칙 확인 완료');
 end $$;
+-- Lowercase base32 preserves all UUID bits under the case-insensitive nickname constraint.
+create function private.identity_nickname(p_id uuid) returns text language plpgsql immutable set search_path='' as $$
+declare bits bit(130):=(('x'||replace(p_id::text,'-',''))::bit(128)||B'00')::bit(130); result text:='회원-'; i integer;
+begin
+ for i in 0..25 loop result:=result||substr('abcdefghijklmnopqrstuvwxyz234567',(substring(bits from i*5+1 for 5)::bit(5)::integer)+1,1);end loop;
+ return result;
+end $$;
 create function private.bootstrap_profile() returns trigger language plpgsql security definer set search_path='' as $$
 begin
- insert into private.profiles(id,nickname) values(new.id,'회원-'||rtrim(translate(encode(uuid_send(new.id),'base64'),'+/','_-'),'='));
+ insert into private.profiles(id,nickname) values(new.id,private.identity_nickname(new.id));
  insert into private.member_private(user_id) values(new.id);
  return new;
 end $$;
@@ -191,7 +198,7 @@ grant all on all tables in schema private to service_role;
 grant usage,select on all sequences in schema private to service_role;
 
 create function private.can_read_reviews() returns boolean language sql stable security definer set search_path='' as $$
- select private.is_admin() or exists(select 1 from private.profiles p where p.id=auth.uid() and p.status='active' and p.contributor);
+ select private.is_admin() or exists(select 1 from private.profiles p join auth.users a on a.id=p.id where p.id=auth.uid() and p.status='active' and p.contributor and p.policy_accepted and (a.email_confirmed_at is not null or a.phone_confirmed_at is not null) and ((select value#>>'{}' from private.settings where key='phone_policy')<>'required' or a.phone_confirmed_at is not null));
 $$;
 create function private.target_exists(p_type text,p_id uuid) returns boolean language sql stable security definer set search_path='' as $$
  select case p_type when 'review' then exists(select 1 from private.reviews r where r.id=p_id and r.status='published') when 'post' then exists(select 1 from private.posts p where p.id=p_id and p.status='published') when 'comment' then exists(select 1 from private.comments c join private.posts p on p.id=c.post_id where c.id=p_id and c.status='published' and p.status='published') else false end;
@@ -263,9 +270,12 @@ begin
   ) x;
  when 'me' then
   if u is null then return null; end if;
-  select to_jsonb(p)||jsonb_build_object('email',a.email,'phone',a.phone,'phone_verified',a.phone_confirmed_at is not null,'email_verified',a.email_confirmed_at is not null,'admin',private.is_admin(),'marketing_email',m.marketing_email,'marketing_sms',m.marketing_sms,'comment_notifications',m.comment_notifications,'points',coalesce((select sum(amount) from private.points where user_id=u),0),'careers',coalesce((select jsonb_agg(to_jsonb(c)) from private.careers c where c.user_id=u),'[]'),'point_log',coalesce((select jsonb_agg(to_jsonb(x)) from(select amount,reason,created_at from private.points where user_id=u order by created_at desc limit 100) x),'[]'),'notifications',coalesce((select jsonb_agg(to_jsonb(x)) from(select id,title,path,read_at,created_at from private.notifications where user_id=u order by created_at desc limit 50) x),'[]')) into result from private.profiles p join auth.users a on a.id=p.id join private.member_private m on m.user_id=p.id where p.id=u;
+  select to_jsonb(p)||jsonb_build_object('email',a.email,'phone',a.phone,'phone_verified',a.phone_confirmed_at is not null,'phone_required',(select value#>>'{}' from private.settings where key='phone_policy')='required','email_verified',a.email_confirmed_at is not null,'admin',private.is_admin(),'marketing_email',m.marketing_email,'marketing_sms',m.marketing_sms,'comment_notifications',m.comment_notifications,'points',coalesce((select sum(amount) from private.points where user_id=u),0),'careers',coalesce((select jsonb_agg(to_jsonb(c)) from private.careers c where c.user_id=u),'[]'),'point_log',coalesce((select jsonb_agg(to_jsonb(x)) from(select amount,reason,created_at from private.points where user_id=u order by created_at desc limit 100) x),'[]'),'notifications',coalesce((select jsonb_agg(to_jsonb(x)) from(select id,title,path,read_at,created_at from private.notifications where user_id=u order by created_at desc limit 50) x),'[]')) into result from private.profiles p join auth.users a on a.id=p.id join private.member_private m on m.user_id=p.id where p.id=u;
+ when 'activity' then
+  perform private.require_user();
+  select jsonb_build_object('point_log',coalesce((select jsonb_agg(to_jsonb(x)) from(select event_key,amount,reason,created_at from private.points where user_id=u order by created_at desc,event_key limit 100 offset(greatest(1,least(coalesce((p_params->>'point_page')::integer,1),10000))-1)*100) x),'[]'),'notifications',coalesce((select jsonb_agg(to_jsonb(x)) from(select id,title,path,read_at,created_at from private.notifications where user_id=u order by created_at desc,id limit 50 offset(greatest(1,least(coalesce((p_params->>'notification_page')::integer,1),10000))-1)*50) x),'[]')) into result;
  when 'public_profile' then
-  select jsonb_build_object('nickname',p.nickname,'avatar_path',p.avatar_path,'points',coalesce((select sum(amount) from private.points where user_id=p.id),0)) into result from private.profiles p where p.nickname=p_params->>'nickname' and p.status='active';
+  select jsonb_build_object('nickname',p.nickname,'avatar_path',case when p.policy_accepted then p.avatar_path else null end,'points',coalesce((select sum(amount) from private.points where user_id=p.id),0)) into result from private.profiles p where p.nickname=p_params->>'nickname' and p.status='active';
  when 'grants' then
   select coalesce(jsonb_agg(to_jsonb(x)),'[]') into result from(select id,source,title,organizer,url,deadline,announced_date,published_at from private.grants where published_at is not null and (title ilike '%'||q||'%' or organizer ilike '%'||q||'%') order by discovered_on desc,title limit 30 offset(page_no-1)*30) x;
  when 'legacy' then
@@ -277,7 +287,7 @@ begin
   select coalesce(jsonb_agg(to_jsonb(x)),'[]') into result from(select c.id,c.body,c.created_at,p.id post_id,p.title from private.comments c join private.posts p on p.id=c.post_id join private.profiles pr on pr.id=c.author_id where pr.nickname=p_params->>'nickname' and c.status='published' and p.status='published' order by c.created_at desc limit 20 offset(page_no-1)*20) x;
  when 'admin' then
   if not private.is_admin() then raise exception '관리자 권한이 필요합니다' using errcode='42501'; end if;
-  select jsonb_build_object('members',coalesce((select jsonb_agg(to_jsonb(x)) from(select p.id,p.nickname,p.status,p.created_at,p.contributor,a.email from private.profiles p join auth.users a on a.id=p.id order by p.created_at desc limit 100) x),'[]'),'institution_requests',coalesce((select jsonb_agg(to_jsonb(x)) from(select id,name,city,district,note,status from private.institution_requests where status='pending' order by created_at limit 100) x),'[]'),'reports',coalesce((select jsonb_agg(to_jsonb(x)) from(select * from private.reports order by created_at desc limit 100) x),'[]'),'pending',coalesce((select jsonb_agg(x) from(select jsonb_build_object('type','review','id',id,'title',summary,'body',pros||E'\n'||cons,'reason',moderation_reason,'status',status) x from private.reviews where status in ('pending','blocked') union all select jsonb_build_object('type','post','id',id,'title',title,'body',body,'reason',moderation_reason,'status',status) from private.posts where status in ('pending','blocked') union all select jsonb_build_object('type','comment','id',id,'title','댓글','body',body,'reason',moderation_reason,'status',status) from private.comments where status in ('pending','blocked')) x),'[]'),'jobs',coalesce((select jsonb_agg(to_jsonb(x)) from(select * from private.job_runs order by business_date desc limit 30) x),'[]'),'missing_sources',coalesce((select jsonb_agg(jsonb_build_object('source',s,'business_date',d::date)) from generate_series(((now() at time zone 'Asia/Seoul')::date-2)::timestamp,((now() at time zone 'Asia/Seoul')::date-case when extract(hour from now() at time zone 'Asia/Seoul')<8 then 1 else 0 end)::timestamp,interval '1 day') d cross join unnest(array['bokji','chest','wooyang']) s where not exists(select 1 from private.job_runs j where j.source=s and j.business_date=d::date)),'[]'),'delivery_failures',coalesce((select jsonb_agg(to_jsonb(x)) from(select id,kind,status,attempts,last_error,available_at from private.outbox where status='failed' order by created_at desc limit 50) x),'[]'),'account_requests',coalesce((select jsonb_agg(to_jsonb(x)) from(select * from private.account_requests where status='pending') x),'[]')) into result;
+  select jsonb_build_object('members',coalesce((select jsonb_agg(to_jsonb(x)) from(select p.id,p.nickname,p.status,p.created_at,p.contributor,a.email from private.profiles p join auth.users a on a.id=p.id where (coalesce(p_params->>'member_q','')='' or p.nickname ilike '%'||left(p_params->>'member_q',100)||'%' or a.email ilike '%'||left(p_params->>'member_q',100)||'%') order by p.created_at desc,p.id limit 100 offset(greatest(1,least(coalesce((p_params->>'members_page')::integer,1),10000))-1)*100) x),'[]'),'institution_requests',coalesce((select jsonb_agg(to_jsonb(x)) from(select id,name,city,district,note,status from private.institution_requests where status='pending' order by created_at limit 100 offset(greatest(1,least(coalesce((p_params->>'requests_page')::integer,1),10000))-1)*100) x),'[]'),'reports',coalesce((select jsonb_agg(to_jsonb(x)) from(select * from private.reports order by created_at desc limit 100 offset(greatest(1,least(coalesce((p_params->>'reports_page')::integer,1),10000))-1)*100) x),'[]'),'pending',coalesce((select jsonb_agg(x) from(select * from(select jsonb_build_object('type','review','id',id,'title',summary,'body',pros||E'\n'||cons,'reason',moderation_reason,'status',status,'created_at',created_at) x from private.reviews where status in ('pending','blocked') union all select jsonb_build_object('type','post','id',id,'title',title,'body',body,'reason',moderation_reason,'status',status,'created_at',created_at) from private.posts where status in ('pending','blocked') union all select jsonb_build_object('type','comment','id',id,'title','댓글','body',body,'reason',moderation_reason,'status',status,'created_at',created_at) from private.comments where status in ('pending','blocked')) pending_rows order by x->>'created_at',x->>'id' limit 100 offset(greatest(1,least(coalesce((p_params->>'pending_page')::integer,1),10000))-1)*100) x),'[]'),'jobs',coalesce((select jsonb_agg(to_jsonb(x)) from(select * from private.job_runs order by business_date desc limit 30 offset(greatest(1,least(coalesce((p_params->>'jobs_page')::integer,1),10000))-1)*30) x),'[]'),'missing_sources',coalesce((select jsonb_agg(jsonb_build_object('source',s,'business_date',d::date)) from generate_series(((now() at time zone 'Asia/Seoul')::date-2)::timestamp,((now() at time zone 'Asia/Seoul')::date-case when extract(hour from now() at time zone 'Asia/Seoul')<8 then 1 else 0 end)::timestamp,interval '1 day') d cross join unnest(array['bokji','chest','wooyang']) s where not exists(select 1 from private.job_runs j where j.source=s and j.business_date=d::date)),'[]'),'delivery_failures',coalesce((select jsonb_agg(to_jsonb(x)) from(select id,kind,status,attempts,last_error,available_at from private.outbox where status='failed' order by created_at desc limit 50 offset(greatest(1,least(coalesce((p_params->>'delivery_page')::integer,1),10000))-1)*50) x),'[]'),'account_requests',coalesce((select jsonb_agg(to_jsonb(x)) from(select * from private.account_requests where status='pending' order by requested_at,user_id limit 100 offset(greatest(1,least(coalesce((p_params->>'account_page')::integer,1),10000))-1)*100) x),'[]')) into result;
  else raise exception '지원하지 않는 조회입니다' using errcode='22023';
  end case;
  return result;
@@ -341,21 +351,24 @@ begin
  when 'save_post' then
   category_value:=p_data->>'category';
   if category_value in ('notice','proposal') and not private.is_admin() then raise exception '관리자만 작성할 수 있습니다' using errcode='42501'; end if;
-  classification:=private.classify(concat_ws(E'\n',p_data->>'title',p_data->>'body'));
-  perform pg_advisory_xact_lock(hashtextextended('asset-user:'||u::text,0));
-  attachments_value:=array(select jsonb_array_elements_text(coalesce(p_data->'attachments','[]')));
-  if exists(select 1 from unnest(attachments_value) as file_path(path) where not exists(select 1 from private.assets a where a.path=file_path.path and a.bucket='community' and a.user_id=u and a.state='ready')) then raise exception '첨부파일을 다시 업로드해 주세요' using errcode='22023';end if;
-  if cardinality(attachments_value)>10 or exists(select 1 from unnest(attachments_value) a where a not like u::text||'/%') then raise exception '첨부파일 소유권을 확인해 주세요' using errcode='42501'; end if;
   target:=nullif(p_data->>'id','')::uuid;
   if target is not null then
    select * into post_value from private.posts where id=target for update;
    if post_value.id is null or (post_value.author_id is distinct from u and not private.is_admin()) then raise exception '본인 게시글만 수정할 수 있습니다' using errcode='42501'; end if;
    if post_value.category<>category_value then raise exception '게시판 종류는 변경할 수 없습니다' using errcode='22023'; end if;
+  end if;
+  owner_id:=case when target is null then u else post_value.author_id end;
+  classification:=private.classify(concat_ws(E'\n',p_data->>'title',p_data->>'body'));
+  perform pg_advisory_xact_lock(hashtextextended('asset-user:'||actor::text,0)) from (select distinct unnest(array[u,post_value.author_id]) actor) lock_ids where actor is not null order by actor;
+  attachments_value:=array(select distinct jsonb_array_elements_text(coalesce(p_data->'attachments','[]')));
+  if exists(select 1 from unnest(attachments_value) as file_path(path) where not exists(select 1 from private.assets a where a.path=file_path.path and a.bucket='community' and a.state='ready' and (a.user_id=u or (private.is_admin() and a.path=any(post_value.attachments))))) then raise exception '첨부파일을 다시 업로드해 주세요' using errcode='22023';end if;
+  if (cardinality(attachments_value)>10 and not(post_value.legacy_id is not null and attachments_value<@post_value.attachments)) or exists(select 1 from unnest(attachments_value) a where a not like u::text||'/%' and not (private.is_admin() and a=any(coalesce(post_value.attachments,'{}')))) then raise exception '첨부파일 소유권을 확인해 주세요' using errcode='42501'; end if;
+  if target is not null then
    update private.posts set title=trim(p_data->>'title'),body=trim(p_data->>'body'),topic=coalesce(p_data->>'topic',''),attachments=attachments_value,status=classification->>'status',moderation_reason=classification->>'reason',updated_at=now() where id=target;
   else
    insert into private.posts(author_id,category,title,body,topic,attachments,status,moderation_reason) values(u,category_value,trim(p_data->>'title'),trim(p_data->>'body'),coalesce(p_data->>'topic',''),attachments_value,classification->>'status',classification->>'reason') returning id into target;
   end if;
-  if classification->>'status'='published' then perform private.award(u,'post:'||target,10,'게시글 작성'); update private.profiles set contributor=true where id=u; else delete from private.points where user_id=u and event_key='post:'||target; end if;
+  if classification->>'status'='published' then if owner_id is not null then perform private.award(owner_id,'post:'||target,10,'게시글 작성'); update private.profiles set contributor=true where id=owner_id;end if; else delete from private.points where event_key='post:'||target; end if;
  when 'save_comment' then
   select * into post_value from private.posts where id=(p_data->>'post_id')::uuid and status='published';
   if post_value.id is null then raise exception '게시글을 찾을 수 없습니다' using errcode='22023'; end if;
