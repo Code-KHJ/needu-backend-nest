@@ -5,7 +5,7 @@
 ## 실행하여 통과한 항목
 | 명령/경로 | 결과 | 증거의 범위 |
 |---|---|---|
-| `npm run check` | TypeScript + Vitest 5파일42테스트 통과 | PGlite 실제 PostgreSQL, 합성 auth.users/auth.uid/storage와 role/RLS. API 권한·작성자·비공개 리뷰·평점·경력 rollback·중복 포인트·채택 회수·전화 정책·SQL형 검색·관리자·파일 정책·작업 lease·outbox lease·검수 stale 결과 |
+| `npm run check` | TypeScript + Vitest 5파일43테스트 통과 | PGlite 실제 PostgreSQL, 합성 auth.users/auth.uid/storage와 role/RLS. API 권한·작성자·비공개 리뷰·평점·경력 rollback·중복 포인트·채택 회수·전화 정책·SQL형 검색·관리자·파일 정책·작업 lease·outbox lease·검수 stale 결과 |
 | `npm run edge:check` | Deno 5함수 entrypoint 타입 검사 통과 | automation/files/auth-email/auth-sms/subscription, npm import map 포함 |
 | `tests/edge.test.ts` | HTTP handler 서명/인증 경계 통과 | 합성 webhook 서명/시간, mocked fetch, OTP 비반환/disabled SMS/인증 없는 파일·작업 거절. 실제 provider 연결 아님 |
 | `tests/crawler.test.ts` | 3출처 합성 HTML·변경 구조/링크/size/HTTP 오류 통과 | 원문 사이트 접속0, 동적 사이트 여부 재확인 필요 |

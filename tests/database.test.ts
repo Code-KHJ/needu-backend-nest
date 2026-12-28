@@ -316,3 +316,12 @@ test('outbox lease epoch prevents an old worker finishing a later claim', async 
   await serviceCall('service_outbox_finish', [next.id, next.lease_token, null]);
   expect((await db.query<{ status: string }>('select status from private.outbox where id=$1', [first.id])).rows[0].status).toBe('sent');
 });
+
+test('suspended admin token cannot keep administrative read privileges', async () => {
+  await db.query("update private.profiles set status='suspended' where id=$1", [admin]);
+  try {
+    await expect(asUser(admin, 'admin')).rejects.toThrow('관리자');
+  } finally {
+    await db.query("update private.profiles set status='active' where id=$1", [admin]);
+  }
+});

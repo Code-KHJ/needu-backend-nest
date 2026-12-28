@@ -136,7 +136,7 @@ create table private.import_records (
 );
 
 create function private.is_admin() returns boolean language sql stable security definer set search_path='' as $$
- select exists(select 1 from private.admin_members a where a.user_id=auth.uid());
+ select exists(select 1 from private.admin_members a join private.profiles p on p.id=a.user_id where a.user_id=auth.uid() and p.status='active');
 $$;
 create function private.require_user() returns uuid language plpgsql stable security definer set search_path='' as $$
 declare u uuid:=auth.uid();
