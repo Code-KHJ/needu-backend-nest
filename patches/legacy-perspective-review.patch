@@ -1,0 +1,72 @@
+--- a/src/community/community.service.ts
++++ b/src/community/community.service.ts
+@@ -5,6 +5,7 @@
+ import { promises as fs } from 'fs';
+ import Redis from 'ioredis';
+ import Perspective from 'perspective-api-client';
++import { legacyModeration } from './legacy-moderation-policy';
+ import { CommunityCommentLike } from 'src/entity/community-comment-like.entity';
+ import { CommunityComment } from 'src/entity/community-comment.entity';
+ import { CommunityPostLike } from 'src/entity/community-post-like.entity';
+@@ -624,19 +625,31 @@
+   }
+ 
+   async perspective(text: string) {
+-    try {
+-      const perspective = new Perspective({ apiKey: process.env.GOOGLE_PERSPECTIVE_API_KEY });
+-      const response = await perspective.analyze(text);
+-      const score = response.attributeScores.TOXICITY.summaryScore.value;
+-      if (score > 0.35) {
+-        return false;
+-      } else {
+-        return true;
+-      }
+-    } catch (error) {
+-      console.error(error);
+-      return true;
+-    }
++    const mode = process.env.NEEDU_MODERATION_MODE || 'perspective';
++    // Do not send contact information or other high-risk input to the provider.
++    let decision = legacyModeration(text, 'local-rules');
++    if (decision.decision === 'allow') {
++      let score: unknown;
++      let timer: ReturnType<typeof setTimeout> | undefined;
++      if (mode === 'perspective') {
++        try {
++          const client = new Perspective({ apiKey: process.env.GOOGLE_PERSPECTIVE_API_KEY });
++          const response = await Promise.race([
++            client.analyze(text),
++            new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('MODERATION_TIMEOUT')), 5000); }),
++          ]);
++          score = response?.attributeScores?.TOXICITY?.summaryScore?.value;
++        } catch {
++          console.warn('MODERATION_PROVIDER_UNAVAILABLE');
++        } finally { if (timer) clearTimeout(timer); }
++      }
++      decision = legacyModeration(text, mode, score);
++    }
++    if (decision.decision === 'review') {
++      // Legacy schema has no verified pending queue: this is NOT a saved submission.
++      throw new HttpException({ code: 'MODERATION_REVIEW_REQUIRED', msg: '지금은 등록하지 못했습니다. 작성 내용을 보관하고 운영자에게 문의해 주세요.' }, HttpStatus.SERVICE_UNAVAILABLE);
++    }
++    return decision.decision === 'allow';
+   }
+ 
+   @Cron(CronExpression.EVERY_DAY_AT_9AM)
+--- /dev/null
++++ b/src/community/legacy-moderation-policy.ts
+@@ -0,0 +1,14 @@
++/** Review-only helper for the old Nest application. Not imported by the new runtime. */
++export type LegacyDecision = { decision: 'allow' | 'block' | 'review'; reason: string };
++export function legacyModeration(text: string, mode: string, score?: unknown): LegacyDecision {
++  if (/<script[\s>]|javascript:/i.test(text)) return { decision: 'block', reason: '실행 가능한 형식은 등록할 수 없습니다' };
++  if (
++    /[0-9]{3}[- ]?[0-9]{3,4}[- ]?[0-9]{4}|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}|죽여버|살해하겠|씨발|개새끼|병신/.test(text) ||
++    (text.match(/https?:\/\//g)?.length ?? 0) > 5
++  )
++    return { decision: 'review', reason: '개인정보·위협·스팸 가능성으로 확인이 필요합니다' };
++  if (mode === 'local-rules') return { decision: 'allow', reason: '승인된 기본 규칙 확인 완료; ML 검수 아님' };
++  if (mode === 'perspective' && typeof score === 'number' && Number.isFinite(score) && score >= 0 && score <= 1)
++    return score > 0.35 ? { decision: 'block', reason: '검수 기준 초과' } : { decision: 'allow', reason: '외부 검수 기준 통과' };
++  return { decision: 'review', reason: '검수 결과를 확인하지 못했습니다' };
++}
