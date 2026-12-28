@@ -19,7 +19,9 @@ npm audit
 npm run local:prepare
 ```
 
-마지막 명령은 환경 파일 없이 임시 작업 폴더에 Supabase 소스만 복사하고 실행할 명령을 출력합니다. Docker/Supabase CLI를 자동 설치하거나 서버를 실행하지 않습니다. 테스트는 PGlite PostgreSQL과 합성 Auth/Storage 스키마, 주입된 HTTP 응답을 사용하며 실제 메일·SMS·외부 크롤링을 실행하지 않습니다.
+local:prepare 명령은 환경 파일 없이 임시 작업 폴더에 Supabase 소스만 복사하고 실행할 명령을 출력합니다. Docker/Supabase CLI를 자동 설치하거나 서버를 실행하지 않습니다. 테스트는 PGlite PostgreSQL과 합성 Auth/Storage 스키마, 주입된 HTTP 응답을 사용하며 실제 메일·SMS·외부 크롤링을 실행하지 않습니다.
+
+실제 native Supabase full stack 및 합성 인증·이관·프론트 연결 검증은 [LOCAL_INTEGRATION](docs/LOCAL_INTEGRATION.md)의 명령을 사용합니다. 관리자권한/Docker/계정 없이 사용자영역 CLI3.8.0으로 통과했으며 실제 provider·운영자료·원격프로젝트는 사용하지 않았습니다.
 
 ## 문서
 - [기능·제품 변경](docs/PRODUCT_MAPPING.md)

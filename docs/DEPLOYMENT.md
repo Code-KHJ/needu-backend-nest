@@ -21,7 +21,7 @@ flowchart LR
 Nest/Redis/Python 상주 서버는 필요하지 않습니다. OAuth 공급자, 메일·SMS, 원문 출처, 기존 약관/문의 외부 링크는 남습니다. Cloudflare Turnstile은 같은 Cloudflare 생태계의 남용 방지입니다.
 
 ## 로컬 격리
-기존 루트 `.env`를 읽지 않습니다. FE Vite `envDir=config/local`; BE 테스트/이관 도구는 dotenv를 사용하지 않습니다. `npm run local:prepare`가 출력한 **새 임시 폴더**에서 Docker와 Supabase CLI로 `supabase start --workdir <폴더>`를 수행해야 합니다. 이 컴퓨터에는 Docker/psql/CLI가 준비되지 않아 전체 스택은 실행하지 않았습니다. Mailpit/로컬 Auth만 사용하고 실제 SMTP/SMS 키를 넣지 마세요. 로컬 frontend URL은 127.0.0.1:5173, 테스트는 127.0.0.1:4173입니다. 두 호스트를 섞으면 Origin/Auth callback 불일치가 생깁니다.
+기존 루트 `.env`를 읽지 않습니다. FE Vite `envDir=config/local`; BE 테스트/이관 도구는 dotenv를 사용하지 않습니다. 이번에는 공식 Supabase CLI3.8.0 **native runtime**을 사용자 영역에 설치해 전체 스택을 검증했습니다. Docker/admin/계정/결제 없이 가능했으며 experimental runtime의 eager readiness 제약은 lazy start와 실제 요청 검증으로 해결했습니다. 재현 절차·격리/합성 응답·종료는 [LOCAL_INTEGRATION](LOCAL_INTEGRATION.md)을 따릅니다. API54321/DB54322/Mailpit54324, 실제 통합 프론트4175를 사용합니다. 실제 SMTP/SMS 키를 넣지 마세요. 기존 local:prepare는 소스 복사만 수행합니다.
 
 ## 이후 Supabase 구성 순서
 1. 별도 테스트 프로젝트, 운영 프로젝트와 지역(서울 가능), 프로젝트 소유자/MFA/비용 한도를 결정합니다. 프로젝트 지역만으로 모든 하위처리자·로그의 국내 보관을 보장할 수 없습니다.
@@ -42,7 +42,7 @@ Nest/Redis/Python 상주 서버는 필요하지 않습니다. OAuth 공급자, �
 
 매일 관리자 작업/검수/발송 실패 확인, 주1회 Free 사용량·휴면·백업 성공 확인을 운영 책임으로 배정합니다. 현재 외부 상시 모니터링 서비스를 추가하지 않았고 앱이 휴면이면 내부 Cron도 탐지/통지를 보장할 수 없습니다. Free 프로젝트 복원은 대시보드에서 운영자 수행 → Auth/Storage/검색 smoke → 누락 날짜 재처리 순서입니다. 가용성이 중요하면 Pro로 전환합니다.
 
-## 한도와 비용 근거 (2026-12-25 공식 문서 확인)
+## 한도와 비용 근거 (최초2026-12-25, 주요한도2026-12-28 재확인)
 - [Supabase 요금](https://supabase.com/pricing): Free DB500MB, Storage1GB, 일반egress5GB와 cache5GB 각각, MAU5만, 2개 active project, 1주 비활동 휴면. DB/파일 크기는 현재 사용자 제공9.3MB/46.1MB로 시작 가능 범위지만 인덱스·Auth·로그·전송량은 별도입니다. AWS6.665GB는 프론트 포함 가능해 직접 비교하지 않습니다. Cron으로 휴면 방지를 보장하지 않습니다.
 - [Edge 제한](https://supabase.com/docs/guides/functions/limits): Free wall150초/CPU2초/메모리256MB, 메일25/587포트 제한. HTTP Resend를 사용하고 크롤러 응답1MB/500행·10초 제한. cold start와 실제3출처 실행시간은 실측 필요합니다.
 - [Pages 한도](https://developers.cloudflare.com/pages/platform/limits/): Free 월500build/2만파일/파일25MiB. 이번 프론트는 정적 페이지이며 Pages Functions는 쓰지 않습니다. Functions를 추가하면 Workers quota가 적용됩니다. [Vercel Hobby](https://vercel.com/docs/plans/hobby)는 개인 비상업 제한이 있어 이번 선택에 포함하지 않았습니다.
@@ -50,4 +50,6 @@ Nest/Redis/Python 상주 서버는 필요하지 않습니다. OAuth 공급자, �
 - 무료로 가용성/자동 백업까지 보장하지 않습니다. 같은 두 플랫폼을 유지하는 최소 비용 대안은 Pages Free + Supabase Pro 월$25부터(프로젝트/추가사용·세금·발송/SMS별도), 정기 백업/비휴면 혜택을 검토합니다. 업그레이드·결제는 이번 범위 밖입니다.
 
 ## 기존 운영 긴급 항목
-[Perspective 공식 종료](https://www.perspectiveapi.com/)는 2026-12-31까지입니다. `legacy/src/community/community.service.ts`의 오류 시 true 반환은 운영 버전이 같다면 필터링 실패를 허용할 수 있습니다. 이 브랜치를 AWS에 바로 배포하지 말고 기존 운영의 배포 버전/환경 확인 → 기본 차단/개인정보 규칙+판단불가 검수 대기 hotfix → 장애 시험을 별도 승인 작업으로 먼저 처리해야 합니다. main/AWS에는 이번에 수정하지 않았습니다.
+[Perspective 공식 종료](https://www.perspectiveapi.com/)는 2026-12-31까지입니다. `legacy/src/community/community.service.ts`의 오류 시 true 반환은 운영 버전이 같다면 필터링 실패를 허용할 수 있습니다. 이 브랜치를 AWS에 바로 배포하지 말고 기존 운영의 배포 버전/환경 확인 → 기본 차단/개인정보 규칙+판단불가 처리 hotfix → 장애 시험을 별도 승인 작업으로 먼저 처리해야 합니다. main/AWS에는 이번에 수정하지 않았습니다.
+
+검토용 기존 Nest 단기패치는 [patches/README](../patches/README.md)에 있습니다. 기존 스키마에 검수queue가 확인되지 않아 review는503/저장안함이며, local-rules로 전환할지는 운영정책 승인 사항입니다. 새 Supabase의 영속 검수대기와 구분해야 합니다.

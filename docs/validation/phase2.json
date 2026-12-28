@@ -1,0 +1,110 @@
+{
+  "verifiedAt": "2026-12-28T11:21:58.753Z",
+  "scope": "local synthetic only",
+  "supabaseCli": "3.8.0 native experimental",
+  "node": "22.24.0",
+  "tests": {
+    "integration": {
+      "passed": 10,
+      "steps": [
+        "real migrations 6 and Cron/net/Vault extensions",
+        "GoTrue login/session and private schema not exposed",
+        "RPC ownership, computed score, receipt idempotency and atomic rollback",
+        "real Edge upload, Storage RLS/signed URL, replies and accepted award retraction",
+        "real Edge/outbox external moderation through loopback fixture",
+        "three crawler fixtures, real job claims, dedupe and daily publication",
+        "real pg_cron background worker -> pg_net -> Edge HTTP",
+        "real subscription/CAPTCHA fixture, failed delivery retry and double opt-in",
+        "real optional email Edge entrypoint signature and token non-disclosure",
+        "admin and suspended-token privilege enforcement"
+      ],
+      "productionAccess": false
+    },
+    "auth": {
+      "passed": 2,
+      "realGoTrue": true,
+      "mail": "local Mailpit",
+      "sms": "signed Edge Hook with loopback transport",
+      "actualExternalDeliveries": 0
+    },
+    "migration": {
+      "passed": 8,
+      "steps": [
+        "synthetic MySQL export -> deterministic plan and encrypted source round trip",
+        "real pg_dump with RPC/ACL -> encrypted DB -> separate restore -> counts, self RLS and service privileges",
+        "pre-write destination Storage snapshot -> encrypted archive -> private restore bucket -> every SHA256",
+        "separate encrypted file archive restored and object manifest checksum verified",
+        "dry run -> guarded real local import -> second import -> read-only row reconciliation without duplicates",
+        "S3-shaped local object -> real Storage -> repeated copy and destination SHA256",
+        "legacy bcrypt import works after explicit synthetic email verification; importer does not grant verification",
+        "changed destination row and missing source object fail closed without overwrite"
+      ],
+      "productionAccess": false,
+      "actualEmailSmsSent": 0,
+      "matched": 30,
+      "missing": 0,
+      "mismatched": 0,
+      "sourceObjects": 2,
+      "destinationSnapshotObjects": 7,
+      "destinationSnapshotBytes": 476,
+      "backupScope": "public RPC/ACL + private/auth/storage logical dump; managed roles/default ACL/extensions/Vault/config separate"
+    },
+    "frontendLive": {
+      "passed": 6,
+      "unexpected": 0,
+      "flaky": 0,
+      "skipped": 0
+    }
+  },
+  "unitBackend": {
+    "files": 7,
+    "passed": 57
+  },
+  "edgeEntrypoints": 5,
+  "frontendUnit": 8,
+  "frontendDemo": 10,
+  "frontendProduction": 2,
+  "limitations": [
+    "No production data or remote writes",
+    "External providers/sites replaced by loopback fixtures",
+    "No actual OAuth provider or real devices",
+    "Managed roles/default ACL/extensions/Vault/config require platform provisioning",
+    "No real MySQL SQL dump restore; synthetic row JSON only"
+  ],
+  "pages": {
+    "localOnly": true,
+    "headers": true,
+    "assetRouting": true,
+    "chatRedirect302": true,
+    "browsers": [
+      {
+        "name": "desktop",
+        "passed": true
+      },
+      {
+        "name": "mobile",
+        "passed": true
+      }
+    ]
+  },
+  "frontendBundle": {
+    "initialKilobytes": 339.92,
+    "gzipKilobytes": 104.45,
+    "markdownKilobytes": 163.21
+  },
+  "offlineMediaMapCli": {
+    "passed": true,
+    "existingOutputRefused": true
+  },
+  "sourceCommits": {
+    "backendCore": "6d82692",
+    "backendIntegrationMigration": "2b9f5c5",
+    "legacyReviewPatch": "6d66215",
+    "frontendCore": "b80c04b",
+    "frontendIntegrationPages": "48af4bc"
+  },
+  "runtimeCleanup": {
+    "supabaseStopExit": 0,
+    "fixtureTerminated": true
+  }
+}
