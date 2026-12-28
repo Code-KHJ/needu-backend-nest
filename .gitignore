@@ -1,38 +1,22 @@
-# compiled output
-/dist
-/node_modules
-/venv
-.env
-.http
-
-# Logs
-logs
+node_modules/
+coverage/
+.env*
+!.env.example
+**/.env*
+!**/.env.example
+.supabase/
+.supabase-state/
+backups/
+exports/
+imports/
+*.dump
+*.sql.gz
+*.enc
 *.log
-npm-debug.log*
-pnpm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-lerna-debug.log*
-
-# OS
 .DS_Store
-
-# Tests
-/coverage
-/.nyc_output
-
-# IDEs and editors
-/.idea
-.project
-.classpath
-.c9/
-*.launch
-.settings/
-*.sublime-workspace
-
-# IDE - VSCode
-.vscode/*
-!.vscode/settings.json
-!.vscode/tasks.json
-!.vscode/launch.json
-!.vscode/extensions.json
+.http
+venv/
+.venv/
+dist/
+*.pem
+*.key

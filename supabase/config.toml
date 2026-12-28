@@ -1,0 +1,54 @@
+project_id = "needu-local"
+[api]
+enabled = true
+port = 54321
+schemas = ["public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 100
+[db]
+port = 54322
+shadow_port = 54320
+major_version = 17
+[db.seed]
+enabled = false
+[studio]
+enabled = true
+port = 54323
+[inbucket]
+enabled = true
+port = 54324
+[storage]
+enabled = true
+file_size_limit = "10MiB"
+[auth]
+enabled = true
+site_url = "http://127.0.0.1:5173"
+additional_redirect_urls = ["http://127.0.0.1:5173/auth/callback", "http://127.0.0.1:5173/auth/confirm", "http://127.0.0.1:5173/auth/recovery", "http://127.0.0.1:5173/reset/password"]
+jwt_expiry = 3600
+minimum_password_length = 12
+enable_signup = true
+[auth.email]
+enable_signup = true
+double_confirm_changes = true
+enable_confirmations = true
+[auth.sms]
+enable_signup = false
+enable_confirmations = true
+[edge_runtime]
+enabled = true
+policy = "per_worker"
+[functions.automation]
+verify_jwt = false
+import_map = "./functions/import_map.json"
+[functions.files]
+verify_jwt = false
+import_map = "./functions/import_map.json"
+[functions.auth-email]
+verify_jwt = false
+import_map = "./functions/import_map.json"
+[functions.auth-sms]
+verify_jwt = false
+import_map = "./functions/import_map.json"
+[functions.subscription]
+verify_jwt = false
+import_map = "./functions/import_map.json"
