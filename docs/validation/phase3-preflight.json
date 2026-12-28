@@ -1,0 +1,28 @@
+{
+  "checkedAt": "2026-12-28T12:19:12.119Z",
+  "scope": "phase3 staging preflight; no cloud resource created",
+  "gitBranch": "refactor/cloudflare-supabase",
+  "supabaseCli": {
+    "version": "3.8.0",
+    "authenticated": false,
+    "error": "Access token not provided"
+  },
+  "cloudflareCli": {
+    "version": "4.177.0",
+    "authenticated": false
+  },
+  "browser": {
+    "blocked": "Mac locked; manual unlock required"
+  },
+  "accountPlanVerified": false,
+  "freeSlotsVerified": false,
+  "projectsCreated": [],
+  "testUrls": [],
+  "remoteWrites": 0,
+  "deployments": 0,
+  "cloudTestsExecuted": false,
+  "productionDataAccess": false,
+  "externalEmailSmsSent": 0,
+  "resumeAt": "Unlock Mac; inspect existing signed-in Cloudflare/Supabase account and Free organization/slots",
+  "environmentId": "ccarenv_b64_Y2NhcmVudl82YWMzNDMxNGU3ZTg4MTkxYTFlNDk4MGI4N2YxNjgzYQ"
+}
