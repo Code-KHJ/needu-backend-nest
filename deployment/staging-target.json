@@ -1,0 +1,6 @@
+{
+  "projectRef": "",
+  "projectName": "needu-staging",
+  "mode": "synthetic-only",
+  "note": "Set the exact NEW Free staging ref in a reviewed local commit before enabling deployment. Never use production."
+}

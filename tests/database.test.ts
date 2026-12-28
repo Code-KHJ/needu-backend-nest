@@ -398,3 +398,21 @@ test('bulk import does not create new comment notification mail or moderation jo
   await db.exec('commit');
   expect((await db.query<{ n: number }>('select count(*)::int n from private.outbox')).rows[0].n).toBe(before);
 });
+
+test('generated staging overlay allows only invited synthetic accounts and preserves phone policy', async () => {
+  const { stagingSql } = await import('../scripts/staging/guards');
+  const phoneBefore = (await db.query("select value from private.settings where key='phone_policy'")).rows;
+  {
+    const core = await readFile(new URL('../supabase/migrations/202612250001_core.sql', import.meta.url), 'utf8');
+    const overlay = await readFile(new URL('../deployment/staging-lockdown.sql', import.meta.url), 'utf8');
+    await db.exec(stagingSql(core, overlay));
+    await expect(asUser(null, 'institutions')).rejects.toThrow('합성');
+    await expect(asUser(alice, 'institutions')).rejects.toThrow('합성');
+    await db.query('insert into private.staging_members values($1)', [alice]);
+    expect((await asUser(alice, 'institutions')).items.length).toBeGreaterThan(0);
+    await expect(asUser(bob, 'save_post', { category: 'free', title: '거절', body: '초대되지 않은 합성 계정은 거절합니다.' }, true)).rejects.toThrow('합성');
+    await db.query("update auth.users set email='real-address@example.com' where id=$1", [alice]);
+    await expect(asUser(alice, 'institutions')).rejects.toThrow('합성');
+  }
+  expect((await db.query("select value from private.settings where key='phone_policy'")).rows).toEqual(phoneBefore);
+});

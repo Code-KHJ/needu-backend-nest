@@ -1,0 +1,59 @@
+name: Staging checks and guarded Supabase deploy
+on:
+  push:
+    branches: [refactor/cloudflare-supabase]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: needu-supabase-staging
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - name: Scan only tracked outgoing history without printing values
+        run: npx tsx scripts/check-push-secrets.ts
+      - run: npm run edge:check
+      - name: Disabled deployment is an offline no-op
+        run: npx tsx scripts/staging/deploy.ts
+        env:
+          NEEDU_STAGING_ENABLED: 'false'
+  deploy:
+    needs: check
+    if: github.repository == 'Code-KHJ/needu-backend-nest' && github.ref == 'refs/heads/refactor/cloudflare-supabase' && vars.NEEDU_STAGING_ENABLED == 'true'
+    environment: needu-staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.8.0
+      - name: Apply only the fenced synthetic staging artifact
+        run: npx tsx scripts/staging/deploy.ts
+        env:
+          NEEDU_STAGING_ENABLED: ${{ vars.NEEDU_STAGING_ENABLED }}
+          SUPABASE_STAGING_PROJECT_REF: ${{ vars.SUPABASE_STAGING_PROJECT_REF }}
+          NEEDU_STAGING_ORIGIN: ${{ vars.NEEDU_STAGING_ORIGIN }}
+          NEEDU_STAGING_ACK: ${{ vars.NEEDU_STAGING_ACK }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
