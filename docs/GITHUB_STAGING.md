@@ -14,6 +14,15 @@
 
 ## 사용자 설정 순서
 
+### 0. 최초 GitHub push 인증
+
+이번 일반push는 두 저장소 모두 `could not read Username ... terminal prompts disabled`로실패했고 원격새branch는없습니다. HTTPScredential helper/askpass가없으며, 기존SSH경로도publickey인증에실패했습니다. GitHub Actions API로확인한해당branch의push CI run은양쪽0건입니다. 연결된GitHub앱은원본로컬커밋을전송하는Git자격증명을제공하지않으므로이력을재작성하는API대체게시를하지않았습니다.
+
+사용자가맥미니에서두저장소에대한GitHub Git쓰기인증을한번연결해야합니다. fine-grained GitHub PAT을선택한다면대상은이두저장소만,필요권한은Contents 및Workflows Read and write입니다. 토큰은Git의password prompt/승인된credential helper에직접입력하고채팅·명령인자·코드에남기지않습니다. Cloudflare/Supabase CLI로그인은필요없습니다. Supabase용GitHub Secrets를등록해도Gitpush인증은생기지않습니다.
+
+인증후각저장소에서 `git push origin HEAD:refs/heads/refactor/cloudflare-supabase`만실행합니다. 먼저원격branch가생겼는지확인하고있으면HEAD/fast-forward관계를대조합니다. force/다른ref/main push는금지입니다. 새branch가실제로생긴뒤Cloudflare의Git선택목록에서연결할수있습니다.
+
+
 ### 1. 새 Supabase Free 프로젝트
 
 기존 Dashboard에서 **Free 조직·실제 잔여슬롯**을 확인하고 새 `needu-staging` 프로젝트를 만듭니다. Free2개는 Owner/Administrator인 모든 조직 합산이며 기존프로젝트를 pause/delete해서 슬롯을 만들지 않습니다. 유료조직·카드등록/약관동의가 필요하면 진행을 멈춥니다. 요금/슬롯은 아직 실제계정에서 확인하지 않았습니다.

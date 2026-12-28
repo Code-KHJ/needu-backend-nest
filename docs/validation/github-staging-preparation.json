@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2026-12-28T15:17:32.417Z",
+  "checkedAt": "2026-12-28T15:19:09.969337+00:00",
   "branch": "refactor/cloudflare-supabase",
   "backendImplementation": "8dbb832",
   "frontendImplementation": "9833891",
@@ -33,13 +33,32 @@
     "existingSshConfigurationChanged": false
   },
   "remotePush": {
-    "status": "blocked-before-write; final attempt and remote verification in task report",
-    "branchesCreated": 0
+    "status": "failed-authentication-before-write",
+    "backendExit": 128,
+    "frontendExit": 128,
+    "backendRemoteHead": null,
+    "frontendRemoteHead": null,
+    "backendPushCiRuns": 0,
+    "frontendPushCiRuns": 0,
+    "branchesCreated": 0,
+    "mainHeadsUnchanged": true,
+    "remoteUrlsUnchanged": true,
+    "lastAttemptedBackendCommit": "f6e953e577cb7d0706522a80517a930c6962ef53",
+    "lastAttemptedFrontendCommit": "ae75a97dff9b5f9f168925dbc3c05174e843de83",
+    "resume": "Connect existing approved GitHub Git write authentication on the Mac, verify remote heads, then push only the exact refactor branch normally"
   },
   "limitations": [
     "No actual GitHub CI run verified yet",
     "No Cloudflare/Supabase project or cloud journey tested",
     "No production data/settings/DNS/AWS/payment changes",
     "Real OTP policy remains required; no verification fabricated"
-  ]
+  ],
+  "outgoingKnownPatternScan": {
+    "backendNewCommits": 11,
+    "backendDistinctBlobs": 254,
+    "frontendNewCommits": 8,
+    "frontendDistinctBlobs": 364,
+    "findings": 0,
+    "scope": "tracked outgoing history before final status documentation commit; no secrets/private files searched"
+  }
 }
