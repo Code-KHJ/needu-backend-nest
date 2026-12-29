@@ -80,7 +80,8 @@ export function deploymentPhase(project: Record<string, unknown>, auth: Record<s
   return 'auth-bootstrap';
 }
 export const noSendSource = `Deno.serve(() => new Response(JSON.stringify({error:'STAGING_DISABLED',message:'외부 발송·가입·크롤링은 staging에서 비활성입니다.'}),{status:503,headers:{'Content-Type':'application/json'}}));\n`;
-export function deploymentCommands(phase: 'auth-bootstrap' | 'full', ref: string) {
+export function deploymentCommands(phase: 'auth-bootstrap' | 'full', ref: string, bootstrapOnly = false) {
+  if (bootstrapOnly && phase !== 'auth-bootstrap') throw Error('AUTH_BOOTSTRAP_ONLY');
   if (!/^[a-z]{20}$/.test(ref)) throw Error('REF');
   if (phase === 'auth-bootstrap') return [['functions', 'deploy', 'auth-email', `--remote=${ref}`, '--use-api', '--no-verify-jwt']];
   return [

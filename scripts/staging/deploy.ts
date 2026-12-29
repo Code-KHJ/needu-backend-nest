@@ -22,6 +22,8 @@ async function main() {
   };
   // Metadata/auth configuration only. Never print the response (it can contain secrets).
   const phase = deploymentPhase(await api(''), await api('/config/auth'), target, gate.origin);
+  // Resolve the entire allowed command plan before any mutation or CLI invocation.
+  const commands = deploymentCommands(phase, gate.ref, process.argv.includes('--auth-bootstrap-only'));
   const root = await mkdtemp(join(tmpdir(), 'needu-staging-artifact-'));
   const copy = async (from: string, to: string) => {
     await mkdir(to, { recursive: true, mode: 0o700 });
@@ -62,7 +64,7 @@ async function main() {
       const r = spawnSync('supabase', [...args, '--workdir', root], { env, encoding: 'utf8', timeout: 180000 });
       if (r.status !== 0) throw Error('CLI_STEP_FAILED_' + args.slice(0, 2).join('_'));
     };
-    for (const args of deploymentCommands(phase, gate.ref)) run(args);
+    for (const args of commands) run(args);
     console.log(
       phase === 'auth-bootstrap'
         ? 'No-send auth-email bootstrap only. NO database changes, other functions, users or Cron. Configure the same-project Send Email Hook, then enable Email provider and run the guarded deployment again.'

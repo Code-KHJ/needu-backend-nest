@@ -71,8 +71,8 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: 3.8.0
-      - name: Apply only the fenced synthetic staging artifact
-        run: npx tsx scripts/staging/deploy.ts
+      - name: Bootstrap only the no-send auth-email function (never DB)
+        run: npx tsx scripts/staging/deploy.ts --auth-bootstrap-only
         env:
           NEEDU_STAGING_ENABLED: ${{ vars.NEEDU_STAGING_ENABLED }}
           SUPABASE_STAGING_PROJECT_REF: ${{ vars.SUPABASE_STAGING_PROJECT_REF }}

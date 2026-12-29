@@ -78,7 +78,8 @@ test('Hook bootstrap breaks first-deploy dependency with Email provider disabled
     uri_allow_list: env.NEEDU_STAGING_ORIGIN + '/auth/callback',
   };
   expect(deploymentPhase(project, auth, target, env.NEEDU_STAGING_ORIGIN)).toBe('auth-bootstrap');
-  const commands = deploymentCommands('auth-bootstrap', target.projectRef);
+  const commands = deploymentCommands('auth-bootstrap', target.projectRef, true);
+  expect(() => deploymentCommands('full', target.projectRef, true)).toThrow('AUTH_BOOTSTRAP_ONLY');
   expect(commands).toEqual([['functions', 'deploy', 'auth-email', `--remote=${target.projectRef}`, '--use-api', '--no-verify-jwt']]);
   expect(deploymentCommands('full', target.projectRef).map(args => args.slice(0, 2))).toEqual([
     ['db', 'push'],
