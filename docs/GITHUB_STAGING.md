@@ -14,14 +14,13 @@
 
 ## 사용자 설정 순서
 
-### 0. 최초 GitHub push 인증
+### 0. GitHub push와 실제 CI 확인 완료
 
-이번 일반push는 두 저장소 모두 `could not read Username ... terminal prompts disabled`로실패했고 원격새branch는없습니다. HTTPScredential helper/askpass가없으며, 기존SSH경로도publickey인증에실패했습니다. GitHub Actions API로확인한해당branch의push CI run은양쪽0건입니다. 연결된GitHub앱은원본로컬커밋을전송하는Git자격증명을제공하지않으므로이력을재작성하는API대체게시를하지않았습니다.
+사용자의 `gh auth login`/`setup-git` 완료 후 `Code-KHJ` 인증을 토큰출력없이 확인했습니다. 승인된 두 origin에 `refactor/cloudflare-supabase`만 일반 push했고 원본커밋 그대로 새원격branch를 생성했습니다. main/remoteURL/기존branch는 그대로입니다. 최초 원격HEAD는 backend `bb8b20b`, frontend `ae75a97`이며 이후 이 상태를 바로잡는 문서커밋만 추가합니다. 앞선 인증실패 기록은 과거이력입니다. 재로그인하거나 토큰을 채팅에 보낼 필요가 없습니다.
 
-사용자가맥미니에서두저장소에대한GitHub Git쓰기인증을한번연결해야합니다. fine-grained GitHub PAT을선택한다면대상은이두저장소만,필요권한은Contents 및Workflows Read and write입니다. 토큰은Git의password prompt/승인된credential helper에직접입력하고채팅·명령인자·코드에남기지않습니다. Cloudflare/Supabase CLI로그인은필요없습니다. Supabase용GitHub Secrets를등록해도Gitpush인증은생기지않습니다.
+[Backend 실제 CI](https://github.com/Code-KHJ/needu-backend-nest/actions/runs/52556010115)는 check 성공·deploy **skipped**, [Frontend 실제 CI](https://github.com/Code-KHJ/needu-frontend-react/actions/runs/52555972070)는 build/보안/PC·모바일 E2E/production smoke 성공입니다. 근거는 `docs/validation/github-push-success.json`에 있습니다. 최종remoteHEAD와 문서커밋 후 CI는 작업보고를 따릅니다. 클라우드 프로젝트/무료슬롯/실사용 경로 검증은 아직 완료되지 않았습니다.
 
-인증후각저장소에서 `git push origin HEAD:refs/heads/refactor/cloudflare-supabase`만실행합니다. 먼저원격branch가생겼는지확인하고있으면HEAD/fast-forward관계를대조합니다. force/다른ref/main push는금지입니다. 새branch가실제로생긴뒤Cloudflare의Git선택목록에서연결할수있습니다.
-
+이제 Cloudflare Git 선택목록에서 새브랜치를 연결할 수 있습니다. GitHub 인증은 Supabase용 Environment Secrets와 별개이며, 아래의 정확한 새project ref·enable·Secrets 없이는 배포하지 않습니다. GitHub PAT/CLI토큰을 Supabase Secret으로 잘못 등록하지 않습니다.
 
 ### 1. 새 Supabase Free 프로젝트
 
@@ -80,6 +79,6 @@ DB/RLS/Storage/Edge·가입거절·기본URL/preview 보호와 CORS를 검증한
 
 `check-push-secrets`는 HEAD와 origin/main 이후 각commit의 tracked blob만 검사하고 환경파일/알려진개인키·AWS/GitHub토큰·JWT/Bearer literal을 차단합니다. 실제 root .env·keychain/SSH비밀을 탐색하지 않으며 모든비밀을 탐지한다는 보장은 없습니다. 이미공개된main의 과거기록을 rewrite하지 않습니다.
 
-CLI HTTPS push dry-run은 인증없음으로 실패했습니다. 실제 push 여부/remoteHEAD/CI상태는 최종보고를 기준으로 하며, 인증 실패를 성공으로 표시하지 않습니다. 기존 GitHub 앱의읽기/파일API권한이 로컬 Git전송 자격증명을 제공하는 것은 아닙니다. 원본 로컬커밋을 다른 API커밋으로 대체·재작성하여 push했다고 주장하지 않습니다.
+초기 CLI HTTPS push dry-run은 인증 전 실패했으나, 사용자 인증 후 일반 push와 실제CI 성공을 확인했습니다. 최신remoteHEAD/CI상태는 최종보고를 기준으로 합니다. 기존 GitHub 앱의읽기/파일API권한이 로컬 Git전송 자격증명을 제공하는 것은 아닙니다. 원본 로컬커밋을 다른 API커밋으로 대체·재작성하여 push했다고 주장하지 않습니다.
 
 구현커밋: backend `8dbb832`, frontend `9833891`. Actions3개는 공식checksum검증된 actionlint v1.7.12로오류0이었습니다. SSH도 공식GitHub host key를임시파일로검증한뒤시험했으나 publickey인증거절이며 기존SSH설정은변경하지않았습니다. Secrets와달리최초Gitpush인증은별도필요합니다. 재개시원격branch존재/HEAD를먼저확인한뒤일반push하고CI결과를확인합니다. 7번째overlay는첫staging bootstrap용이며첫성공이후에는기존migration을수정하지말고버전이증가하는새migration과staging가드를함께검증해야합니다.

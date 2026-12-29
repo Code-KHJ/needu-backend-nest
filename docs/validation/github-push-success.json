@@ -1,0 +1,58 @@
+{
+  "checkedAt": "2026-12-29T15:49:35.810Z",
+  "branch": "refactor/cloudflare-supabase",
+  "authAccount": "Code-KHJ",
+  "normalPush": true,
+  "mainChanged": false,
+  "remoteUrlsChanged": false,
+  "cloudResourcesCreated": false,
+  "externalMailSmsSent": 0,
+  "runs": {
+    "backend": {
+      "repo": "Code-KHJ/needu-backend-nest",
+      "headSha": "bb8b20b4ceeb78682ba62056e9639a9b2384d1c4",
+      "url": "https://github.com/Code-KHJ/needu-backend-nest/actions/runs/52556010115",
+      "status": "completed",
+      "conclusion": "success",
+      "jobs": [
+        {
+          "name": "check",
+          "conclusion": "success"
+        },
+        {
+          "name": "deploy",
+          "conclusion": "skipped"
+        }
+      ],
+      "testSummaries": [
+        "check\tRun npm run check\t2026-12-29T15:46:48.5871249Z  Test Files  8 passed (8)",
+        "check\tRun npm run check\t2026-12-29T15:46:48.5874140Z       Tests  62 passed (62)",
+        "check\tScan only tracked outgoing history without printing values\t2026-12-29T15:46:49.5153912Z Known credential patterns absent across 12 new commits and 256 distinct tracked blobs. This is not proof that all secrets are absent.",
+        "check\tDisabled deployment is an offline no-op\t2026-12-29T15:46:50.9378562Z Staging deploy skipped: disabled or secrets missing. CI validation only."
+      ],
+      "vitestPassed": 62
+    },
+    "frontend": {
+      "repo": "Code-KHJ/needu-frontend-react",
+      "headSha": "ae75a97dff9b5f9f168925dbc3c05174e843de83",
+      "url": "https://github.com/Code-KHJ/needu-frontend-react/actions/runs/52555972070",
+      "status": "completed",
+      "conclusion": "success",
+      "jobs": [
+        {
+          "name": "test",
+          "conclusion": "success"
+        }
+      ],
+      "testSummaries": [
+        "test\tRun npm run check\t2026-12-29T15:46:42.4798253Z Production artifact: demo identities and service-role markers absent.",
+        "test\tRun npm run check\t2026-12-29T15:46:44.0973622Z  Test Files  1 passed (1)",
+        "test\tRun npm run check\t2026-12-29T15:46:44.0975234Z       Tests  8 passed (8)",
+        "test\tRun npm run test:e2e\t2026-12-29T15:47:15.1880739Z   10 passed (12.1s)",
+        "test\tRun npm run test:production\t2026-12-29T15:47:16.3240251Z {\"name\":\"desktop\",\"productionSmoke\":true,\"stagingClosed\":false,\"localVirtualPagesOrigin\":false,\"demo\":false,\"externalRequests\":0,\"pageErrors\":0}",
+        "test\tRun npm run test:production\t2026-12-29T15:47:16.5625386Z {\"name\":\"mobile\",\"productionSmoke\":true,\"stagingClosed\":false,\"localVirtualPagesOrigin\":false,\"demo\":false,\"externalRequests\":0,\"pageErrors\":0}"
+      ],
+      "vitestPassed": 8
+    }
+  }
+}
