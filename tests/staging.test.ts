@@ -164,6 +164,6 @@ test('read-only preflight skips without credentials/disabled state and stops bef
   const denied = vi.fn(async () => new Response('', { status: 403 }));
   await expect(inspectReadiness({ ...env, NEEDU_STAGING_ENABLED: 'false' }, target, denied as typeof fetch)).rejects.toThrow('PREFLIGHT_HTTP_403');
   const foreign = vi.fn(async () => new Response(JSON.stringify({ id: 'other', name: 'other', status: 'ACTIVE_HEALTHY' })));
-  await expect(inspectReadiness({ ...env, NEEDU_STAGING_ENABLED: 'false' }, target, foreign as typeof fetch)).rejects.toThrow('IDENTITY');
+  await expect(inspectReadiness({ ...env, NEEDU_STAGING_ENABLED: 'false' }, target, foreign as typeof fetch)).rejects.toThrow('REF_MISMATCH');
   expect(foreign).toHaveBeenCalledTimes(1);
 });

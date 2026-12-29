@@ -17,8 +17,23 @@ export async function inspectReadiness(env: Record<string, string | undefined>, 
     return r.json() as Promise<Record<string, unknown>>;
   };
   const project = await read('');
-  if (project.id !== target.projectRef || project.name !== target.projectName || project.status !== 'ACTIVE_HEALTHY')
-    throw Error('PREFLIGHT_PROJECT_IDENTITY_OR_HEALTH');
+  if (project.id !== target.projectRef || project.name !== target.projectName || project.status !== 'ACTIVE_HEALTHY') {
+    console.log(
+      JSON.stringify({
+        readOnly: true,
+        projectIdentity: {
+          idMatches: project.id === target.projectRef,
+          refFieldMatches: project.ref === target.projectRef,
+          nameMatches: project.name === target.projectName,
+          healthy: project.status === 'ACTIVE_HEALTHY',
+        },
+        deploymentPerformed: false,
+      }),
+    );
+    if (project.id !== target.projectRef) throw Error('PREFLIGHT_PROJECT_REF_MISMATCH');
+    if (project.name !== target.projectName) throw Error('PREFLIGHT_PROJECT_NAME_MISMATCH');
+    throw Error('PREFLIGHT_PROJECT_HEALTH_NOT_READY');
+  }
   const auth = await read('/config/auth');
   let phase: 'auth-bootstrap' | 'full' | 'blocked' = 'blocked',
     blocker: string | null = null;
@@ -66,7 +81,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   main().catch(error => {
     const code = error instanceof Error ? error.message : '';
     console.error(
-      /^(PREFLIGHT_HTTP_\d{3}|PREFLIGHT_PROJECT_IDENTITY_OR_HEALTH|SCOPED_TOKEN_REQUIRED|BRANCH_OR_REPOSITORY|EXACT_STAGING_TARGET|STAGING_ACK|STAGING_PAGES_ORIGIN)$/.test(
+      /^(PREFLIGHT_HTTP_\d{3}|PREFLIGHT_PROJECT_(REF_MISMATCH|NAME_MISMATCH|HEALTH_NOT_READY)|SCOPED_TOKEN_REQUIRED|BRANCH_OR_REPOSITORY|EXACT_STAGING_TARGET|STAGING_ACK|STAGING_PAGES_ORIGIN)$/.test(
         code,
       )
         ? code
