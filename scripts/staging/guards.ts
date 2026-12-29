@@ -1,4 +1,4 @@
-export type Target = { projectRef: string; projectName: string; mode: string };
+export type Target = { projectRef: string; projectName: string; mode: string; origin: string };
 export function deploymentGate(env: Record<string, string | undefined>, target: Target) {
   if (env.NEEDU_STAGING_ENABLED !== 'true' || !env.SUPABASE_ACCESS_TOKEN || !env.SUPABASE_DB_PASSWORD) return { enabled: false as const };
   if (
@@ -24,17 +24,16 @@ export function deploymentGate(env: Record<string, string | undefined>, target: 
     origin.search ||
     origin.hash ||
     origin.username ||
-    origin.password
+    origin.password ||
+    origin.origin !== target.origin
   )
     throw Error('STAGING_PAGES_ORIGIN');
   return { enabled: true as const, ref: target.projectRef, origin: origin.origin };
 }
-export function verifyRemote(project: Record<string, unknown>, auth: Record<string, unknown>, target: Target, origin: string) {
+export function verifyRemoteBase(project: Record<string, unknown>, auth: Record<string, unknown>, target: Target, origin: string) {
   if (project.id !== target.projectRef || project.name !== target.projectName || project.status !== 'ACTIVE_HEALTHY') throw Error('PROJECT_IDENTITY');
   if (auth.disable_signup !== true || auth.external_anonymous_users_enabled !== false || auth.external_phone_enabled !== false)
     throw Error('AUTH_SIGNUP_OR_PHONE');
-  if (auth.hook_send_email_enabled !== true || auth.hook_send_email_uri !== `https://${target.projectRef}.supabase.co/functions/v1/auth-email`)
-    throw Error('NO_SEND_EMAIL_HOOK_REQUIRED');
   if (auth.site_url !== origin || typeof auth.uri_allow_list !== 'string' || auth.uri_allow_list.includes('*')) throw Error('AUTH_ORIGIN');
   const urls = auth.uri_allow_list.split(',').filter(Boolean);
   if (
@@ -54,6 +53,33 @@ export function verifyRemote(project: Record<string, unknown>, auth: Record<stri
       value === true
     )
       throw Error('OAUTH_MUST_BE_DISABLED');
+}
+export function verifyRemote(project: Record<string, unknown>, auth: Record<string, unknown>, target: Target, origin: string) {
+  verifyRemoteBase(project, auth, target, origin);
+  if (auth.hook_send_email_enabled !== true || auth.hook_send_email_uri !== `https://${target.projectRef}.supabase.co/functions/v1/auth-email`)
+    throw Error('NO_SEND_EMAIL_HOOK_REQUIRED');
+}
+export function deploymentPhase(project: Record<string, unknown>, auth: Record<string, unknown>, target: Target, origin: string): 'auth-bootstrap' | 'full' {
+  verifyRemoteBase(project, auth, target, origin);
+  const expected = `https://${target.projectRef}.supabase.co/functions/v1/auth-email`;
+  if (auth.hook_send_email_uri && auth.hook_send_email_uri !== expected) throw Error('EXISTING_EMAIL_HOOK_TARGET_CONFLICT');
+  if (auth.hook_send_email_enabled === true) {
+    verifyRemote(project, auth, target, origin);
+    if (auth.external_email_enabled !== true) throw Error('EMAIL_SIGNIN_NOT_READY');
+    return 'full';
+  }
+  if (auth.hook_send_email_enabled !== false) throw Error('EMAIL_HOOK_STATE_UNKNOWN');
+  if (auth.external_email_enabled !== false) throw Error('DISABLE_EMAIL_PROVIDER_BEFORE_BOOTSTRAP');
+  return 'auth-bootstrap';
+}
+export const noSendSource = `Deno.serve(() => new Response(JSON.stringify({error:'STAGING_DISABLED',message:'외부 발송·가입·크롤링은 staging에서 비활성입니다.'}),{status:503,headers:{'Content-Type':'application/json'}}));\n`;
+export function deploymentCommands(phase: 'auth-bootstrap' | 'full', ref: string) {
+  if (!/^[a-z]{20}$/.test(ref)) throw Error('REF');
+  if (phase === 'auth-bootstrap') return [['functions', 'deploy', 'auth-email', `--remote=${ref}`, '--use-api', '--no-verify-jwt']];
+  return [
+    ['db', 'push', `--remote=${ref}`, '--skip-vault'],
+    ['functions', 'deploy', 'automation', 'files', 'auth-email', 'auth-sms', 'subscription', `--remote=${ref}`, '--use-api', '--no-verify-jwt'],
+  ];
 }
 export function egressSource(ref: string) {
   if (!/^[a-z]{20}$/.test(ref)) throw Error('REF');

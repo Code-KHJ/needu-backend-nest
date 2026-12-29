@@ -1,7 +1,7 @@
 import { test, expect, vi } from 'vitest';
 import { deploymentGate, verifyRemote, egressSource } from '../scripts/staging/guards';
 import { runInNewContext } from 'node:vm';
-const target = { projectRef: 'abcdefghijklmnopqrst', projectName: 'needu-staging', mode: 'synthetic-only' };
+const target = { projectRef: 'abcdefghijklmnopqrst', projectName: 'needu-staging', mode: 'synthetic-only', origin: 'https://needu-staging.pages.dev' };
 const env = {
   NEEDU_STAGING_ENABLED: 'true',
   NEEDU_STAGING_ACK: 'SYNTHETIC_ONLY_NO_EXTERNAL_SEND',
@@ -62,4 +62,62 @@ test('staging fetch interceptor denies provider/sites/redirects before network t
   expect(transport).not.toHaveBeenCalled();
   await context.fetch(`https://${target.projectRef}.supabase.co/rest/v1/rpc/read`);
   expect(transport.mock.calls[0][1]).toEqual({ redirect: 'error' });
+});
+
+test('Hook bootstrap breaks first-deploy dependency with Email provider disabled and no database commands', async () => {
+  const { deploymentPhase, deploymentCommands, noSendSource } = await import('../scripts/staging/guards');
+  const project = { id: target.projectRef, name: target.projectName, status: 'ACTIVE_HEALTHY' };
+  const auth = {
+    disable_signup: true,
+    external_anonymous_users_enabled: false,
+    external_phone_enabled: false,
+    external_email_enabled: false,
+    hook_send_email_enabled: false,
+    hook_send_email_uri: '',
+    site_url: env.NEEDU_STAGING_ORIGIN,
+    uri_allow_list: env.NEEDU_STAGING_ORIGIN + '/auth/callback',
+  };
+  expect(deploymentPhase(project, auth, target, env.NEEDU_STAGING_ORIGIN)).toBe('auth-bootstrap');
+  const commands = deploymentCommands('auth-bootstrap', target.projectRef);
+  expect(commands).toEqual([['functions', 'deploy', 'auth-email', `--remote=${target.projectRef}`, '--use-api', '--no-verify-jwt']]);
+  expect(deploymentCommands('full', target.projectRef).map(args => args.slice(0, 2))).toEqual([
+    ['db', 'push'],
+    ['functions', 'deploy'],
+  ]);
+  const ready = {
+    ...auth,
+    external_email_enabled: true,
+    hook_send_email_enabled: true,
+    hook_send_email_uri: `https://${target.projectRef}.supabase.co/functions/v1/auth-email`,
+  };
+  expect(deploymentPhase(project, ready, target, env.NEEDU_STAGING_ORIGIN)).toBe('full');
+  let handler: any;
+  const fetcher = vi.fn();
+  runInNewContext(noSendSource, { Deno: { serve: (h: any) => (handler = h) }, Response, fetch: fetcher });
+  const result = await handler(new Request('https://synthetic.invalid', { method: 'POST', body: 'synthetic otp never echoed' }));
+  expect(result.status).toBe(503);
+  expect(await result.text()).not.toContain('otp');
+  expect(fetcher).not.toHaveBeenCalled();
+});
+test('bootstrap refuses active Email without Hook, foreign Hook, unknown states and mismatched committed origin', async () => {
+  const { deploymentPhase } = await import('../scripts/staging/guards');
+  const project = { id: target.projectRef, name: target.projectName, status: 'ACTIVE_HEALTHY' };
+  const auth = {
+    disable_signup: true,
+    external_anonymous_users_enabled: false,
+    external_phone_enabled: false,
+    external_email_enabled: false,
+    hook_send_email_enabled: false,
+    hook_send_email_uri: '',
+    site_url: env.NEEDU_STAGING_ORIGIN,
+    uri_allow_list: '',
+  };
+  for (const change of [
+    { external_email_enabled: true },
+    { hook_send_email_uri: 'https://other.example/hook' },
+    { hook_send_email_enabled: undefined },
+    { disable_signup: false },
+  ])
+    expect(() => deploymentPhase(project, { ...auth, ...change }, target, env.NEEDU_STAGING_ORIGIN)).toThrow();
+  expect(() => deploymentGate(env, { ...target, origin: 'https://other.pages.dev' })).toThrow('ORIGIN');
 });

@@ -3,7 +3,7 @@ import { readFile, writeFile, mkdtemp, mkdir, readdir, copyFile, rm } from 'node
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
-import { deploymentGate, verifyRemote, egressSource, stagingSql, type Target } from './guards';
+import { deploymentGate, deploymentPhase, deploymentCommands, noSendSource, egressSource, stagingSql, type Target } from './guards';
 async function main() {
   const target = JSON.parse(await readFile('deployment/staging-target.json', 'utf8')) as Target;
   const gate = deploymentGate(process.env, target);
@@ -21,7 +21,7 @@ async function main() {
     return r.json();
   };
   // Metadata/auth configuration only. Never print the response (it can contain secrets).
-  verifyRemote(await api(''), await api('/config/auth'), target, gate.origin);
+  const phase = deploymentPhase(await api(''), await api('/config/auth'), target, gate.origin);
   const root = await mkdtemp(join(tmpdir(), 'needu-staging-artifact-'));
   const copy = async (from: string, to: string) => {
     await mkdir(to, { recursive: true, mode: 0o700 });
@@ -47,10 +47,7 @@ async function main() {
     }
     // Non-network feature endpoints fail closed even before credentials/body parsing.
     for (const name of ['automation', 'subscription', 'auth-email', 'auth-sms'])
-      await writeFile(
-        join(root, 'supabase/functions', name, 'index.ts'),
-        `Deno.serve(() => new Response(JSON.stringify({error:'STAGING_DISABLED',message:'외부 발송·가입·크롤링은 staging에서 비활성입니다.'}),{status:503,headers:{'Content-Type':'application/json'}}));\n`,
-      );
+      await writeFile(join(root, 'supabase/functions', name, 'index.ts'), noSendSource);
     const env = {
       PATH: process.env.PATH,
       HOME: process.env.HOME,
@@ -65,10 +62,12 @@ async function main() {
       const r = spawnSync('supabase', [...args, '--workdir', root], { env, encoding: 'utf8', timeout: 180000 });
       if (r.status !== 0) throw Error('CLI_STEP_FAILED_' + args.slice(0, 2).join('_'));
     };
-    run(['link', '--project-ref', gate.ref]);
-    run(['db', 'push', `--remote=${gate.ref}`, '--skip-vault']);
-    run(['functions', 'deploy', 'automation', 'files', 'auth-email', 'auth-sms', 'subscription', `--remote=${gate.ref}`, '--use-api']);
-    console.log('Staging schema + locked functions deployed. No seed, cron or external providers enabled. Cloud journey tests remain pending.');
+    for (const args of deploymentCommands(phase, gate.ref)) run(args);
+    console.log(
+      phase === 'auth-bootstrap'
+        ? 'No-send auth-email bootstrap only. NO database changes, other functions, users or Cron. Configure the same-project Send Email Hook, then enable Email provider and run the guarded deployment again.'
+        : 'Staging schema + locked functions deployed. No seed, cron or external providers enabled. Cloud journey tests remain pending.',
+    );
   } finally {
     await rm(root, { recursive: true, force: true });
   }
