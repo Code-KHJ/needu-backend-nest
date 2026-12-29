@@ -1,6 +1,5 @@
 export type Target = { projectRef: string; projectName: string; mode: string; origin: string };
-export function deploymentGate(env: Record<string, string | undefined>, target: Target) {
-  if (env.NEEDU_STAGING_ENABLED !== 'true' || !env.SUPABASE_ACCESS_TOKEN || !env.SUPABASE_DB_PASSWORD) return { enabled: false as const };
+function targetGate(env: Record<string, string | undefined>, target: Target) {
   if (
     env.GITHUB_REPOSITORY !== 'Code-KHJ/needu-backend-nest' ||
     env.GITHUB_REF !== 'refs/heads/refactor/cloudflare-supabase' ||
@@ -15,7 +14,7 @@ export function deploymentGate(env: Record<string, string | undefined>, target: 
   )
     throw Error('EXACT_STAGING_TARGET');
   if (env.NEEDU_STAGING_ACK !== 'SYNTHETIC_ONLY_NO_EXTERNAL_SEND') throw Error('STAGING_ACK');
-  if (!env.SUPABASE_ACCESS_TOKEN.startsWith('sbp_fc')) throw Error('SCOPED_TOKEN_REQUIRED');
+  if (!env.SUPABASE_ACCESS_TOKEN?.startsWith('sbp_fc')) throw Error('SCOPED_TOKEN_REQUIRED');
   const origin = new URL(env.NEEDU_STAGING_ORIGIN ?? '');
   if (
     origin.protocol !== 'https:' ||
@@ -29,6 +28,14 @@ export function deploymentGate(env: Record<string, string | undefined>, target: 
   )
     throw Error('STAGING_PAGES_ORIGIN');
   return { enabled: true as const, ref: target.projectRef, origin: origin.origin };
+}
+export function deploymentGate(env: Record<string, string | undefined>, target: Target) {
+  if (env.NEEDU_STAGING_ENABLED !== 'true' || !env.SUPABASE_ACCESS_TOKEN || !env.SUPABASE_DB_PASSWORD) return { enabled: false as const };
+  return targetGate(env, target);
+}
+export function preflightGate(env: Record<string, string | undefined>, target: Target) {
+  if (env.NEEDU_STAGING_ENABLED !== 'false' || !env.SUPABASE_ACCESS_TOKEN) return { enabled: false as const };
+  return targetGate(env, target);
 }
 export function verifyRemoteBase(project: Record<string, unknown>, auth: Record<string, unknown>, target: Target, origin: string) {
   if (project.id !== target.projectRef || project.name !== target.projectName || project.status !== 'ACTIVE_HEALTHY') throw Error('PROJECT_IDENTITY');

@@ -121,3 +121,49 @@ test('bootstrap refuses active Email without Hook, foreign Hook, unknown states 
     expect(() => deploymentPhase(project, { ...auth, ...change }, target, env.NEEDU_STAGING_ORIGIN)).toThrow();
   expect(() => deploymentGate(env, { ...target, origin: 'https://other.pages.dev' })).toThrow('ORIGIN');
 });
+
+test('read-only preflight performs GETs only, omits credentials and provider secrets, and reports unsafe Auth without deployment', async () => {
+  const { inspectReadiness } = await import('../scripts/staging/preflight');
+  const requests: RequestInit[] = [];
+  const secret = 'synthetic-sensitive-value-never-output';
+  const fetcher = vi.fn(async (url: any, init: any) => {
+    requests.push(init);
+    return new Response(
+      JSON.stringify(
+        String(url).endsWith('/config/auth')
+          ? {
+              disable_signup: false,
+              external_anonymous_users_enabled: false,
+              external_phone_enabled: false,
+              external_email_enabled: true,
+              hook_send_email_enabled: false,
+              smtp_pass: secret,
+            }
+          : { id: target.projectRef, name: target.projectName, status: 'ACTIVE_HEALTHY', database: { password: secret } },
+      ),
+      { headers: { 'Content-Type': 'application/json' } },
+    );
+  });
+  const result = await inspectReadiness({ ...env, NEEDU_STAGING_ENABLED: 'false', SUPABASE_DB_PASSWORD: undefined }, target, fetcher as typeof fetch);
+  expect(requests.map(r => r.method)).toEqual(['GET', 'GET']);
+  expect(result).toMatchObject({
+    credentialProjectReadVerified: true,
+    phaseWhenSeparatelyEnabled: 'blocked',
+    blocker: 'AUTH_SIGNUP_OR_PHONE',
+    deploymentPerformed: false,
+    dbConnected: false,
+  });
+  expect(JSON.stringify(result)).not.toContain(secret);
+  expect(JSON.stringify(result)).not.toContain(env.SUPABASE_ACCESS_TOKEN);
+});
+test('read-only preflight skips without credentials/disabled state and stops before Auth on mismatched project or denied PAT', async () => {
+  const { inspectReadiness } = await import('../scripts/staging/preflight');
+  const unused = vi.fn();
+  expect(await inspectReadiness(env, target, unused)).toMatchObject({ skipped: true });
+  expect(unused).not.toHaveBeenCalled();
+  const denied = vi.fn(async () => new Response('', { status: 403 }));
+  await expect(inspectReadiness({ ...env, NEEDU_STAGING_ENABLED: 'false' }, target, denied as typeof fetch)).rejects.toThrow('PREFLIGHT_HTTP_403');
+  const foreign = vi.fn(async () => new Response(JSON.stringify({ id: 'other', name: 'other', status: 'ACTIVE_HEALTHY' })));
+  await expect(inspectReadiness({ ...env, NEEDU_STAGING_ENABLED: 'false' }, target, foreign as typeof fetch)).rejects.toThrow('IDENTITY');
+  expect(foreign).toHaveBeenCalledTimes(1);
+});

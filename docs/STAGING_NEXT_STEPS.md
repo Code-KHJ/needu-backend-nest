@@ -70,3 +70,7 @@ Dashboard의 신규프로젝트 Overview/Settings에서 ref·실제이름·소�
 새Edge의 `SITE_URL`, `ALLOWED_ORIGINS`는 이Pages origin만 사용합니다. 자동제공되는같은프로젝트키외운영키/메일/SMS키를넣지않습니다. 실제크롤러/검수공급자·메일·SMS·구독·Cron은비활성입니다. Full배포후에도초대allowlist는비어있고 `@example.invalid` 합성계정만명시적으로등록할수있습니다. 실제가입/실자료이관은하지않습니다.
 
 Pages는 `VITE_STAGING_MODE=closed`를유지합니다. Supabase공개값을넣을때도 URL은`https://bohcetkttusskhbtcbuy.supabase.co`,anon/publishable만사용합니다. RLS/소유권/CORS/파일/초대계정·실패동작을별도검증한뒤에만invited개방여부를결정합니다. 무료가용성·휴면복구·운영탈퇴/보존정책·실제이관/오프사이트복원은별도출시조건입니다.
+
+## Secrets 등록 후 읽기전용 사전점검
+
+Secrets 이름·등록시각만 확인하며 값은 CLI/대화로 꺼내지 않습니다. enable=false일 때 추가한 `preflight` job은 scoped PAT만 주입받아 지정project metadata와Auth config를 **GET만** 수행합니다. DB password는 주입하지 않고 DB연결/배포/설정변경/발송도 없습니다. 원본Auth응답은로그에남기지않고검증boolean과고정blocker code만출력합니다. 잘못된프로젝트/401·403은중단하고, Auth 미설정은 `phaseWhenSeparatelyEnabled=blocked`로보고합니다. 보고서생성성공이배포허가를뜻하지않습니다. Free plan·token의모든다른scope·DBpassword실접속은이읽기점검으로검증하지않습니다.

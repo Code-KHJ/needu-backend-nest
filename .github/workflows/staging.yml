@@ -30,6 +30,29 @@ jobs:
         run: npx tsx scripts/staging/deploy.ts
         env:
           NEEDU_STAGING_ENABLED: 'false'
+  preflight:
+    needs: check
+    if: github.repository == 'Code-KHJ/needu-backend-nest' && github.ref == 'refs/heads/refactor/cloudflare-supabase' && vars.NEEDU_STAGING_ENABLED == 'false'
+    environment: needu-staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Read-only project and Auth readiness (no DB password or deployments)
+        run: npx tsx scripts/staging/preflight.ts
+        env:
+          NEEDU_STAGING_ENABLED: ${{ vars.NEEDU_STAGING_ENABLED }}
+          SUPABASE_STAGING_PROJECT_REF: ${{ vars.SUPABASE_STAGING_PROJECT_REF }}
+          NEEDU_STAGING_ORIGIN: ${{ vars.NEEDU_STAGING_ORIGIN }}
+          NEEDU_STAGING_ACK: ${{ vars.NEEDU_STAGING_ACK }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
   deploy:
     needs: check
     if: github.repository == 'Code-KHJ/needu-backend-nest' && github.ref == 'refs/heads/refactor/cloudflare-supabase' && vars.NEEDU_STAGING_ENABLED == 'true'
