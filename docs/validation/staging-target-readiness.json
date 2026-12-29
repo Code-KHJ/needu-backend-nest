@@ -1,0 +1,71 @@
+{
+  "checkedAt": "2026-12-29T16:26:45.777Z",
+  "target": {
+    "projectRef": "bohcetkttusskhbtcbuy",
+    "origin": "https://needu-staging.pages.dev",
+    "source": "user-designated",
+    "supabaseOwnershipVerified": false,
+    "supabasePlanOrSlotsVerified": false,
+    "supabaseMetadataQueried": false
+  },
+  "configuration": {
+    "checkedAt": "2026-12-29T16:23:27.032Z",
+    "environment": "needu-staging",
+    "environmentExists": true,
+    "environmentCreationNote": "Create attempt returned HTTP412; subsequent GET confirmed existence. No retry PUT or protection changes.",
+    "createdVariables": [
+      "NEEDU_STAGING_ENABLED",
+      "SUPABASE_STAGING_PROJECT_REF",
+      "NEEDU_STAGING_ORIGIN",
+      "NEEDU_STAGING_ACK"
+    ],
+    "variables": {
+      "NEEDU_STAGING_ENABLED": "false",
+      "SUPABASE_STAGING_PROJECT_REF": "bohcetkttusskhbtcbuy",
+      "NEEDU_STAGING_ORIGIN": "https://needu-staging.pages.dev",
+      "NEEDU_STAGING_ACK": "SYNTHETIC_ONLY_NO_EXTERNAL_SEND"
+    },
+    "enabled": false,
+    "secretsReadOrChanged": false,
+    "cloudDeployment": false
+  },
+  "readiness": {
+    "checkedAt": "2026-12-29T16:19:59.282Z",
+    "origin": "https://needu-staging.pages.dev",
+    "httpStatus": 200,
+    "headers": {
+      "contentType": "text/html; charset=utf-8",
+      "csp": "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+      "nosniff": "nosniff"
+    },
+    "readOnly": true,
+    "results": [
+      {
+        "name": "desktop",
+        "closed": true,
+        "paths": 4,
+        "inputs": 0,
+        "externalRequests": 0,
+        "mutatingRequests": 0,
+        "pageErrors": 0
+      },
+      {
+        "name": "mobile",
+        "closed": true,
+        "paths": 4,
+        "inputs": 0,
+        "externalRequests": 0,
+        "mutatingRequests": 0,
+        "pageErrors": 0
+      }
+    ]
+  },
+  "localTests": {
+    "backendVitest": 64,
+    "edgeEntrypoints": 5,
+    "enabledFalseNoop": true
+  },
+  "supabaseResourcesChanged": false,
+  "secretsReadOrChanged": false,
+  "productionChanged": false
+}
