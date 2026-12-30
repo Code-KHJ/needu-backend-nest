@@ -1,0 +1,26 @@
+{
+  "checkedAt": "2026-12-30T02:31:16.192Z",
+  "ref": "bohcetkttusskhbtcbuy",
+  "origin": "https://needu-staging.pages.dev",
+  "sourceCommit": "e602331f6ace180f7feb8b1e8d165fa410e247ef",
+  "ci": {
+    "run": 52572118341,
+    "check": "success",
+    "deploy": "success"
+  },
+  "function": "auth-email",
+  "probe": {
+    "method": "GET",
+    "status": 503,
+    "error": "STAGING_DISABLED"
+  },
+  "enabledAfterOperation": false,
+  "databaseMigration": false,
+  "otherFunctionsDeployed": false,
+  "usersCreated": 0,
+  "externalEmailSmsSent": 0,
+  "hookBound": false,
+  "blocker": "Mac locked; Dashboard UI unavailable; scoped token Auth config is read-only",
+  "freePlanVerifiedViaApi": false,
+  "productionChanged": false
+}

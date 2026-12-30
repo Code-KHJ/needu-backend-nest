@@ -1,3 +1,18 @@
+# 현재 스테이징 상태: 무발송 Hook 함수 등록 완료
+
+지정된 신규 프로젝트 `bohcetkttusskhbtcbuy`에서 `auth-email` 함수 하나만 배포했습니다. [Actions 52572118341](https://github.com/Code-KHJ/needu-backend-nest/actions/runs/52572118341)의 check/deploy가 통과했으며 공개 GET은 `503 STAGING_DISABLED`입니다. 요청본문·OTP를 처리하거나 발송하지 않습니다. 배포 직후 Repository Variable `NEEDU_STAGING_ENABLED=false` 복구를 다시 읽어 확인했습니다.
+
+- metadata/ref/name=`needu-staging`/ACTIVE_HEALTHY와 가입·전화·익명·외부OAuth 차단, origin 일치는 사전 GET 검증했습니다. Free 플랜/잔여 슬롯은 사용자 확인에 의존하며 결제 API로 검증하지 않았습니다.
+- 이번 실행은 **DB migration, 다른 함수, 회원, seed, Storage, Cron 변경 없음**입니다. DB 암호의 실접속도 아직 검증하지 않았습니다.
+- workflow의 `--auth-bootstrap-only` 상한은 원격 Auth가 바뀌어도 전체 DB 배포로 자동 전환하지 못하게 합니다. 후속 DB 배포 전 이 상한 변경과 합성 회원 권한 검증을 별도 검토합니다.
+- 현재 남은 순서: Authentication → Auth Hooks → Send Email에서 아래 함수 URI 연결/활성화 → Email provider ON (Allow new users OFF 유지) → 읽기전용 preflight 재실행 → 잠긴 DB/Storage/Edge 배포 및 합성 계정 검증 → invited UI 검증. 현재 토큰 Auth config 권한은 읽기전용입니다. Mac 잠김으로 로그인된 Dashboard UI 작업이 차단되어 Hook 연결은 수행하지 않았습니다. 토큰 권한을 넓히거나 비밀값을 채팅으로 받을 필요는 없습니다.
+- Hook URI: `https://bohcetkttusskhbtcbuy.supabase.co/functions/v1/auth-email`. 서명 secret을 UI에서 요구하면 staging Dashboard에만 입력하고 Git/대화에 남기지 않습니다. 현재 stub은 항상503이며 실제메일 성공검증이 아닙니다.
+- Pages `closed` 상태는 유지합니다. `/preview` 합성 읽기전용 화면은 Auth/API/입력폼/저장 없이 별도 제공할 수 있습니다. 이 화면은 DB/Auth/이관 성공을 의미하지 않습니다.
+
+이하 최초 준비 기록은 당시 상태이며 위 최신 결과를 우선합니다.
+
+---
+
 # 지정된 staging: 다음 수동 설정과 확인 순서
 
 사용자 지정 Supabase ref는 `bohcetkttusskhbtcbuy`, Pages origin은 `https://needu-staging.pages.dev`입니다. `deployment/staging-target.json`과 GitHub Repository Variables에 반영했습니다. **ref 전달만으로 소유권·실제 프로젝트 이름·Free 요금제/잔여슬롯을 확인한 것은 아닙니다.** Supabase 자격증명을 읽거나 실제 DB/Auth에 연결하지 않았습니다. metadata 검증은 나중에 scoped token을 제공받은 guarded job에서 수행합니다. 프로젝트 이름은 현재 코드상 `needu-staging`과 정확히 일치해야 합니다.
